@@ -55,6 +55,23 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage(error)).toBe("Password must be at least 8 characters long.");
   });
 
+  it("words the e-mail validator's technical message for a person", () => {
+    const error = {
+      response: {
+        data: {
+          detail: [
+            {
+              msg:
+                "value is not a valid email address: The part after the @-sign is a " +
+                "special-use or reserved name that cannot be used with email.",
+            },
+          ],
+        },
+      },
+    };
+    expect(getErrorMessage(error)).toBe("Enter a valid email address.");
+  });
+
   it("explains network failures and timeouts", () => {
     expect(getErrorMessage({ message: "Network Error" })).toMatch(/reach the server/);
     expect(getErrorMessage({ code: "ECONNABORTED" })).toMatch(/timed out/);

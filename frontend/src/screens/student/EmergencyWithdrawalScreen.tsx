@@ -4,10 +4,11 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  Alert,
+  
   ActivityIndicator,
   TextInput,
 } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
   ArrowLeft,
   ShieldAlert,
@@ -25,6 +26,8 @@ import {
   Skeleton,
   EmptyState,
 } from "../../components/ui";
+
+const PRESET_AMOUNTS = [500, 1000];
 
 const REASONS = [
   { value: "medical", label: "Medical Emergency" },
@@ -203,10 +206,12 @@ export const EmergencyWithdrawalScreen = ({
               </View>
               <View className="flex-1">
                 <Text className="text-sm font-bold text-text-primary font-sans">
-                  Life happens. You're protected.
+                  Savings are there for urgent needs
                 </Text>
                 <Text className="text-xs text-text-secondary font-sans mt-1 leading-relaxed">
-                  Your micro-savings are there for urgent needs. Release what you need now — there are no penalties, and your goal history stays accurate.
+                  Recording a withdrawal takes it off the goal, with no penalty, and keeps the
+                  history accurate. Penny Pilot doesn't move money itself, so transfer it in your
+                  bank app.
                 </Text>
               </View>
             </View>
@@ -261,7 +266,9 @@ export const EmergencyWithdrawalScreen = ({
                 placeholder="0"
                 placeholderTextColor="#707773"
                 keyboardType="numeric"
-                className="text-4xl font-bold text-text-primary font-sans text-center min-w-[120px] pb-1"
+                // A fixed width: on web an unsized input is ~20 characters wide and
+                // pushed the ₹ sign off the card.
+                className="text-4xl font-bold text-text-primary font-sans text-left w-36 pb-1"
                 maxLength={7}
               />
             </View>
@@ -269,32 +276,28 @@ export const EmergencyWithdrawalScreen = ({
             {/* Quick preset buttons (UX convenience) */}
             {balance > 0 && (
               <View className="flex-row space-x-2 mt-2">
+                {/* Only amounts that are actually available: a "₹500" chip that
+                    quietly fills in ₹2.30 would be misleading. */}
+                {PRESET_AMOUNTS.filter((preset) => preset < balance).map((preset) => (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => {
+                      triggerHaptic();
+                      setAmount(preset.toString());
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-cream border border-border mr-2"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-xs font-bold text-text-secondary font-sans">
+                      ₹{preset.toLocaleString("en-IN")}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => {
                     triggerHaptic();
-                    setAmount(Math.min(500, balance).toString());
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-cream border border-border mr-2"
-                >
-                  <Text className="text-xs font-bold text-text-secondary font-sans">
-                    ₹500
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    triggerHaptic();
-                    setAmount(Math.min(1000, balance).toString());
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-cream border border-border mr-2"
-                >
-                  <Text className="text-xs font-bold text-text-secondary font-sans">
-                    ₹1,000
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    triggerHaptic();
-                    setAmount(balance.toString());
+                    setAmount(balance.toFixed(2));
                   }}
                   className="px-3 py-1.5 rounded-full bg-sage-light border border-border"
                 >

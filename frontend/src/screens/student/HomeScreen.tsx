@@ -1,24 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, TouchableOpacity, Alert, TextInput } from "react-native";
-import { ShoppingCart, ChevronRight, ArrowRight } from "lucide-react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert } from "../../utils/dialogs";
+import { ShoppingCart, ChevronRight } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
 import { useIsFocused } from "@react-navigation/native";
 import { apiService, getErrorMessage } from "../../services/api";
-import {
-  ScreenContainer,
-  Header,
-  Card,
-  Input,
-  Button,
-  Chip,
-  ListItem,
-  ProgressBar,
-  Skeleton,
-  PottedPlantIcon,
-} from "../../components/ui";
+import { ScreenContainer, Header, Card, ProgressBar, Skeleton, PottedPlantIcon } from "../../components/ui";
 import { Transaction } from "../../types";
-import { DEFAULT_CATEGORIES } from "../../constants/categories";
+import { triggerHaptic } from "../../utils/haptics";
+import { BankSandboxCard } from "./home/BankSandboxCard";
+import { LogPurchaseCard, LoggedPurchase } from "./home/LogPurchaseCard";
+import { RecentTransactionsCard } from "./home/RecentTransactionsCard";
 
 const greetingForHour = (hour: number): string => {
   if (hour < 12) return "Good morning";
@@ -29,14 +22,6 @@ const greetingForHour = (hour: number): string => {
 export const HomeScreen = ({ navigation }: { navigation: any }) => {
   const { logout } = useAuth();
   const isFocused = useIsFocused();
-
-  const triggerHaptic = (style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
-    try {
-      Haptics.impactAsync(style);
-    } catch {
-      // Ignore haptics error on web
-    }
-  };
 
   // User info state
   const [userName, setUserName] = useState<string>("");
@@ -63,13 +48,7 @@ export const HomeScreen = ({ navigation }: { navigation: any }) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   // Simulation form states
-  const [desc, setDesc] = useState("");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("Food");
-  const [customCategory, setCustomCategory] = useState("");
-  const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [budgetCategories, setBudgetCategories] = useState<string[]>([]);
-  const [logLoading, setLogLoading] = useState(false);
 
   // Roundup alert modal / banner state
   const [roundupAlert, setRoundupAlert] = useState<{
@@ -81,9 +60,6 @@ export const HomeScreen = ({ navigation }: { navigation: any }) => {
     note?: string;
   } | null>(null);
   const [simulating, setSimulating] = useState(false);
-
-  // Quick-pick categories: the defaults plus any the student has budgeted.
-  const categories = Array.from(new Set([...DEFAULT_CATEGORIES, ...budgetCategories]));
 
   // Load user profile name
   const loadUser = useCallback(async () => {
@@ -249,67 +225,36 @@ export const HomeScreen = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  // Log a purchase; the backend computes the round-up
-  const handleLogTransaction = async () => {
-    if (!desc.trim()) {
-      Alert.alert("Missing description", "Please enter a store or item name.");
-      return;
-    }
+  // A purchase was recorded by LogPurchaseCard: show the round-up banner (or why
+  // there wasn't one) and refresh the totals from the backend.
+  const handlePurchaseLogged = async (response: LoggedPurchase) => {
+    if (response.roundup_applied && response.roundup_details?.success) {
+      const amt = Number(response.roundup_details.roundup_amount || 0);
+      const explanation = response.roundup_details.explanation;
+      const newGoalAmt = response.roundup_details.new_goal_amount !== undefined
+        ? Number(response.roundup_details.new_goal_amount)
+        : undefined;
 
-    const numericAmount = parseFloat(amount.trim());
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      Alert.alert("Invalid amount", "Please enter a valid positive amount in ₹.");
-      return;
-    }
-
-    setLogLoading(true);
-    try {
-      const response = await apiService.createTransaction({
-        description: desc.trim(),
-        amount: numericAmount,
-        category: category,
-        merchant: desc.trim(),
-        type: "debit",
+      setRoundupAlert({
+        amount: amt,
+        newGoalAmount: newGoalAmt,
+        explanation: explanation,
+        explanationSource: response.roundup_details.explanation_source,
+        transactionId: response.trans_id,
       });
-
-      triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
-
-      if (response.roundup_applied && response.roundup_details?.success) {
-        const amt = Number(response.roundup_details.roundup_amount || 0);
-        const explanation = response.roundup_details.explanation;
-        const newGoalAmt = response.roundup_details.new_goal_amount !== undefined
-          ? Number(response.roundup_details.new_goal_amount)
-          : undefined;
-
-        setRoundupAlert({
-          amount: amt,
-          newGoalAmount: newGoalAmt,
-          explanation: explanation,
-          explanationSource: response.roundup_details.explanation_source,
-          transactionId: response.trans_id,
-        });
-        upgradeExplanation(response.trans_id);
-      } else {
-        Alert.alert(
-          "Purchase logged",
-          response.roundup_details?.reason ||
-            (activeGoal
-              ? "No round-up was applied to this purchase."
-              : "Set a savings goal to start rounding up your purchases.")
-        );
-      }
-
-      // Reset input form
-      setDesc("");
-      setAmount("");
-
-      // Refresh stats from backend to update totals without client-side calculation
-      await loadDashboardData();
-    } catch (e: any) {
-      Alert.alert("Couldn't log purchase", getErrorMessage(e, "Failed to log the purchase."));
-    } finally {
-      setLogLoading(false);
+      upgradeExplanation(response.trans_id);
+    } else {
+      Alert.alert(
+        "Purchase logged",
+        response.roundup_details?.reason ||
+          (activeGoal
+            ? "No round-up was applied to this purchase."
+            : "Set a savings goal to start rounding up your purchases.")
+      );
     }
+
+    // Refresh stats from backend to update totals without client-side calculation
+    await loadDashboardData();
   };
 
   // Helper formatting for currency (zero arithmetic, string formatting only)
@@ -521,224 +466,23 @@ export const HomeScreen = ({ navigation }: { navigation: any }) => {
         </Card>
       </TouchableOpacity>
 
-      {/* Bank sandbox */}
-      <Card variant="default" padding="md" className="mb-4 shadow-card">
-        <Text className="text-base font-bold text-text-primary font-sans">
-          Bank sandbox
-        </Text>
-        <Text className="text-xs text-text-muted mt-0.5 mb-3">
-          Penny Pilot isn't connected to a real bank. Import a statement, then simulate a
-          payment arriving to watch it round up. Simulated payments are labelled and not
-          counted in your spending analysis.
-        </Text>
-        <View className="flex-row gap-2">
-          <View className="flex-1 mr-1">
-            <Button
-              title="Import statement"
-              variant="secondary"
-              onPress={() => navigation.navigate("CSVUpload")}
-            />
-          </View>
-          <View className="flex-1 ml-1">
-            <Button
-              title="Simulate a payment"
-              variant="primary"
-              onPress={handleSimulateBankTransaction}
-              loading={simulating}
-            />
-          </View>
-        </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate("SpendingAnalysis")}
-          className="mt-3 self-start"
-          accessibilityRole="button"
-          accessibilityLabel="See my spending habits"
-        >
-          <Text className="text-xs font-bold text-primary font-sans">
-            See my spending habits →
-          </Text>
-        </TouchableOpacity>
-      </Card>
+      <LogPurchaseCard
+        budgetCategories={budgetCategories}
+        onLogged={handlePurchaseLogged}
+      />
 
-      {/* Simulate Card Swipe / Purchase Card */}
-      <Card variant="default" padding="lg" className="mb-4 shadow-card">
-        <View className="mb-3.5">
-          <Text className="text-base font-bold text-text-primary font-sans">
-            Log a purchase
-          </Text>
-          <Text className="text-xs text-text-muted mt-0.5">
-            Record something you spent and Penny Pilot rounds it up toward your goal
-          </Text>
-        </View>
+      <BankSandboxCard
+        navigation={navigation}
+        simulating={simulating}
+        onSimulate={handleSimulateBankTransaction}
+      />
 
-        {/* Store / Item input */}
-        <Input
-          label="Store / Item"
-          placeholder="e.g. Campus Coffee, Bookstore, Canteen"
-          value={desc}
-          onChangeText={setDesc}
-          autoCapitalize="sentences"
-          required
-        />
-
-        {/* Amount input strictly in INR */}
-        <Input
-          label="Amount (₹)"
-          placeholder="e.g. 185.00"
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          required
-          helperText="All amounts processed strictly in Indian Rupees (₹)"
-        />
-
-        {/* Dynamic Category Chips */}
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-2">
-            <Text className="text-xs font-semibold text-text-primary tracking-wide">
-              Category
-            </Text>
-            <View className="flex-row items-center bg-primary-tint/70 px-2.5 py-0.5 rounded-full">
-              <Text className="text-[10px] font-semibold text-primary font-sans">
-                ✍️ Or type custom category
-              </Text>
-            </View>
-          </View>
-
-          <View className="flex-row flex-wrap gap-2">
-            {categories.map((cat) => {
-              const isSelected = !isCustomCategory && category === cat;
-              return (
-                <Chip
-                  key={cat}
-                  label={cat}
-                  category={cat}
-                  selected={isSelected}
-                  onPress={() => {
-                    triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
-                    setIsCustomCategory(false);
-                    setCategory(cat);
-                  }}
-                />
-              );
-            })}
-            <TouchableOpacity
-              onPress={() => {
-                triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
-                setIsCustomCategory(true);
-                if (customCategory.trim()) {
-                  setCategory(customCategory.trim());
-                }
-              }}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Add custom category"
-              className={`py-1.5 px-3 rounded-xl border flex-row items-center ${
-                isCustomCategory
-                  ? "bg-primary border-primary"
-                  : "bg-surface-cream border-border"
-              }`}
-            >
-              <Text
-                className={`text-xs font-sans ${
-                  isCustomCategory ? "text-white font-bold" : "text-text font-medium"
-                }`}
-              >
-                + Custom
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {isCustomCategory && (
-            <View className="mt-2.5 bg-surface-cream rounded-xl border border-primary/40 px-3.5 py-1">
-              <TextInput
-                placeholder="Type custom category (e.g. Gym, Books, Gaming)"
-                placeholderTextColor="#707773"
-                value={customCategory}
-                onChangeText={(text) => {
-                  setCustomCategory(text);
-                  setCategory(text.trim() || "Custom");
-                }}
-                className="font-sans text-xs text-text py-2"
-                autoFocus
-              />
-            </View>
-          )}
-
-          <Text className="text-[11px] text-text-muted font-sans mt-2">
-            💡 Tip: Select a quick preset above or tap + Custom to directly type any category.
-          </Text>
-        </View>
-
-        {/* Primary CTA */}
-        <Button
-          title="Log purchase & round up →"
-          variant="primary"
-          onPress={handleLogTransaction}
-          loading={logLoading}
-        />
-      </Card>
-
-      {/* Recent Purchases List */}
-      <Card variant="default" padding="md" className="mb-6 shadow-card">
-        <View className="flex-row items-center justify-between pb-2 mb-1 border-b border-border-light">
-          <Text className="text-base font-bold text-text-primary font-sans">
-            Recent Transactions
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
-              navigation.navigate("RoundupTracker");
-            }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            className="flex-row items-center"
-            accessibilityRole="button"
-            accessibilityLabel="See all transactions"
-          >
-            <Text className="text-xs font-bold text-primary mr-0.5">
-              See all
-            </Text>
-            <ArrowRight size={13} color="#144a32" />
-          </TouchableOpacity>
-        </View>
-
-        {loading && transactions.length === 0 ? (
-          <View className="py-4">
-            <Skeleton width="100%" height={44} className="mb-2" />
-            <Skeleton width="100%" height={44} className="mb-2" />
-            <Skeleton width="100%" height={44} />
-          </View>
-        ) : transactions.length === 0 ? (
-          <View className="py-6 items-center justify-center">
-            <Text className="text-xs text-text-muted italic text-center">
-              No transactions yet. Log a purchase above to get started.
-            </Text>
-          </View>
-        ) : (
-          transactions.map((t, idx) => {
-            const dateStr = t.date
-              ? new Date(t.date).toLocaleDateString("en-IN", {
-                  month: "short",
-                  day: "numeric",
-                })
-              : "Recent";
-
-            return (
-              <ListItem
-                key={t.trans_id || idx}
-                title={t.merchant || t.description || "Purchase"}
-                subtitle={`${t.category || "General"} • ${dateStr}${
-                  t.source === "bank_simulation" ? " • Simulated" : ""
-                }`}
-                amount={t.amount}
-                isDebit={t.type !== "credit"}
-                category={t.category}
-                showDivider={idx < transactions.length - 1}
-              />
-            );
-          })
-        )}
-      </Card>
+      <RecentTransactionsCard
+        loading={loading}
+        transactions={transactions}
+        onSeeAll={() => navigation.navigate("RoundupTracker")}
+        onManage={() => navigation.navigate("Transactions")}
+      />
     </ScreenContainer>
   );
 };

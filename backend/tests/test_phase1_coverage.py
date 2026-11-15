@@ -5,7 +5,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from app.models.models import Budget, Goal, Savings, Transaction
+from app.models.models import Budget, Goal, Savings, Transaction, User
 from app.services.csv_parser import parse_transactions_csv
 from app.utils.prompts import (
     coach_system_prompt,
@@ -17,9 +17,7 @@ from app.utils.prompts import (
 )
 from app.utils.security import (
     create_access_token,
-    create_refresh_token,
     decode_access_token,
-    decode_refresh_token,
     decode_token,
     get_password_hash,
     is_access_token,
@@ -101,16 +99,17 @@ def test_jwt_tokens_lifecycle():
     assert decoded_access["sub"] == "student@test.com"
     assert is_access_token(decoded_access) is True
     assert is_refresh_token(decoded_access) is False
-    assert decode_refresh_token(access_tok) is None
 
-    # Refresh token
-    refresh_tok = create_refresh_token(data)
-    decoded_refresh = decode_refresh_token(refresh_tok)
-    assert decoded_refresh is not None
-    assert decoded_refresh["sub"] == "student@test.com"
-    assert is_refresh_token(decoded_refresh) is True
-    assert is_access_token(decoded_refresh) is False
-    assert decode_access_token(refresh_tok) is None
+    # A token signed with another key, or an expired one, is rejected
+    import jwt as pyjwt
+
+    forged = pyjwt.encode(
+        {"sub": "x", "type": "access"},
+        "some-other-secret-key-0123456789",
+        algorithm="HS256",
+    )
+    assert decode_access_token(forged) is None
+    assert decode_token(forged) is None
 
     # Invalid tokens
     assert decode_token("garbage.jwt.token") is None
@@ -280,57 +279,6 @@ async def test_chat_router_endpoint(client, student_token):
 
 
 @pytest.mark.anyio
-async def test_forecast_router_endpoint(client, db, student_user, student_token):
-    headers = {"Authorization": f"Bearer {student_token}"}
-    g = Goal(
-        user_id=student_user.user_id,
-        title="Phone Goal",
-        target_amount=20000.0,
-        current_amount=5000.0,
-        target_date=datetime.datetime.utcnow() + datetime.timedelta(days=120),
-        status="active",
-        created_at=datetime.datetime.utcnow(),
-    )
-    db.add(g)
-    db.commit()
-    db.refresh(g)
-
-    with patch("app.routers.forecast.call_llama", new_callable=AsyncMock) as mock_llama:
-        mock_llama.return_value = "You can reach your goal by next summer!"
-        resp = client.post(
-            "/api/forecast/",
-            json={"goal_id": g.id, "monthly_contribution": 1500.0},
-            headers=headers,
-        )
-        assert resp.status_code == 200
-        assert "summer" in resp.json()["response"]
-
-
-@pytest.mark.anyio
-async def test_dream_forecast_endpoint(client, db, student_user, student_token):
-    headers = {"Authorization": f"Bearer {student_token}"}
-    g = Goal(
-        user_id=student_user.user_id,
-        title="Bike Goal",
-        target_amount=15000.0,
-        current_amount=3000.0,
-        target_date=datetime.datetime.utcnow() + datetime.timedelta(days=180),
-        status="active",
-        created_at=datetime.datetime.utcnow(),
-    )
-    db.add(g)
-    db.commit()
-    db.refresh(g)
-
-    with patch("app.routers.dream.call_llama", new_callable=AsyncMock) as mock_llama:
-        mock_llama.return_value = "Keep auto-saving to get your bike faster."
-        resp = client.get(f"/api/goal/{g.id}/forecast", headers=headers)
-        assert resp.status_code == 200
-        assert resp.json()["goal_id"] == g.id
-        assert "bike" in resp.json()["explanation"]
-
-
-@pytest.mark.anyio
 async def test_chat_router_error_handling(client, student_token):
     headers = {"Authorization": f"Bearer {student_token}"}
     with patch("app.routers.chat.call_llama", new_callable=AsyncMock) as mock_llama:
@@ -343,23 +291,6 @@ async def test_chat_router_error_handling(client, student_token):
             headers=headers,
         )
         assert resp.status_code == 503
-
-
-@pytest.mark.anyio
-async def test_forecast_and_dream_error_and_404(client, student_token):
-    headers = {"Authorization": f"Bearer {student_token}"}
-
-    # Forecast 404
-    r_404 = client.post(
-        "/api/forecast/",
-        json={"goal_id": 99999, "monthly_contribution": 100},
-        headers=headers,
-    )
-    assert r_404.status_code == 404
-
-    # Dream 404
-    r_dream_404 = client.get("/api/goal/99999/forecast", headers=headers)
-    assert r_dream_404.status_code == 404
 
 
 @pytest.mark.anyio
@@ -474,8 +405,17 @@ def test_roundups_endpoints_and_stats(client, db, student_user, student_token):
         source="round_up",
         created_at=now + datetime.timedelta(seconds=1),
     )
+    # A real second account (PostgreSQL enforces the foreign key; SQLite does not)
+    other = User(
+        full_name="Other Student",
+        email="other-roundup@test.com",
+        password_hash="x",
+        role="student",
+    )
+    db.add(other)
+    db.commit()
     s_other_user = Savings(
-        user_id=9999,
+        user_id=other.user_id,
         amount=Decimal("100.00"),
         source="round_up",
         created_at=now,

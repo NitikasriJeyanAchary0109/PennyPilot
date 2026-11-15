@@ -5,8 +5,9 @@ from typing import Optional
 from uuid import uuid4
 
 import bcrypt
+import jwt
 from app.config import settings
-from jose import JWTError, jwt
+from jwt import PyJWTError
 
 # =====================================
 # Password Hashing
@@ -62,31 +63,6 @@ def create_access_token(
 
 
 # =====================================
-# Refresh Token
-# =====================================
-
-
-def create_refresh_token(data: dict):
-    payload = data.copy()
-
-    expire = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-
-    payload.update(
-        {
-            "exp": expire,
-            "jti": str(uuid4()),
-            "type": "refresh",
-        }
-    )
-
-    return jwt.encode(
-        payload,
-        settings.JWT_SECRET,
-        algorithm=settings.JWT_ALGORITHM,
-    )
-
-
-# =====================================
 # Decode JWT
 # =====================================
 
@@ -106,7 +82,7 @@ def decode_token(token: str, verify_exp: bool = True):
             algorithms=[settings.JWT_ALGORITHM],
             options={"verify_exp": verify_exp},
         )
-    except JWTError:
+    except PyJWTError:
         return None
 
 
@@ -121,22 +97,6 @@ def decode_access_token(token: str):
         return None
 
     if payload.get("type") != "access":
-        return None
-
-    return payload
-
-
-def decode_refresh_token(token: str):
-    """
-    Decode and validate a refresh token.
-    Returns payload if valid refresh token, otherwise None.
-    """
-    payload = decode_token(token)
-
-    if payload is None:
-        return None
-
-    if payload.get("type") != "refresh":
         return None
 
     return payload

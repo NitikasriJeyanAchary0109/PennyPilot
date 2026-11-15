@@ -67,7 +67,6 @@ def mock_ai(monkeypatch):
 
     # Patch module level imports
     monkeypatch.setattr("app.routers.wellness.call_llama", mock_call_llama)
-    monkeypatch.setattr("app.routers.forecast.call_llama", mock_call_llama)
     monkeypatch.setattr("app.routers.chat.call_llama", mock_call_llama)
     monkeypatch.setattr("app.routers.transactions.call_llama", mock_call_llama)
     # Patch the service directly for runtime imports inside functions (like goals.py)
@@ -254,11 +253,6 @@ def test_wellness_and_stress():
 
     # Test POST /api/wellness/score
     response = client.post("/api/wellness/score", json={"timeframe_days": 30})
-    assert response.status_code == 200
-    assert response.json()["stress_score"] is not None
-
-    # Test compatibility POST /api/stress/
-    response = client.post("/api/stress/", json={"timeframe_days": 15})
     assert response.status_code == 200
     assert response.json()["stress_score"] is not None
 

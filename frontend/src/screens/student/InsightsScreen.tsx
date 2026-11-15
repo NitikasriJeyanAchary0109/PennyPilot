@@ -4,8 +4,8 @@ import {
   Text,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
 } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
   Sparkles,
   ShieldAlert,
@@ -228,7 +228,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                     className="text-[11px] font-bold text-text-secondary uppercase tracking-wider font-sans flex-1 mr-1"
                     numberOfLines={1}
                   >
-                    Wellness Score
+                    Wellness
                   </Text>
                   <HeartPulse size={15} color="#144a32" />
                 </View>

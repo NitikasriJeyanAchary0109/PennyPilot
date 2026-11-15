@@ -4,10 +4,11 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  Alert,
+  
   TextInput,
   ActivityIndicator,
 } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import { useNavigation } from "@react-navigation/native";
 import {
   ArrowLeft,

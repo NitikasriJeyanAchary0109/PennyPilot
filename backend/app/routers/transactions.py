@@ -16,16 +16,16 @@ from app.schemas.schemas import (
 from app.services.ai_engine import call_llama
 from app.services.csv_parser import parse_transactions_csv
 from app.services.ledger import (
+    apply_roundup_if_eligible,
     check_budget_alert,
     estimate_checking_balance,
     pick_roundup_goal,
     sync_goal_status,
 )
-from app.services.rule_engine import apply_roundup_if_eligible
 from app.utils.prompts import explain_roundup_prompt
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi import Query as FastAPIQuery
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("pennypilot.transactions")
@@ -317,6 +317,13 @@ def get_transaction_by_id(
 def update_transaction(
     id: int,
     transaction_update: TransactionUpdate,
+    apply_to_merchant: bool = FastAPIQuery(
+        False,
+        description=(
+            "With a new category: also re-categorise the student's other "
+            "transactions from the same merchant (fixes a wrong guess in one go)."
+        ),
+    ),
     current_user: User = Depends(require_student),
     db: Session = Depends(get_db),
 ):
@@ -353,6 +360,15 @@ def update_transaction(
         tx.merchant = transaction_update.merchant
     if transaction_update.category is not None:
         tx.category = transaction_update.category
+        if apply_to_merchant:
+            db.query(Transaction).filter(
+                Transaction.user_id == current_user.user_id,
+                Transaction.is_deleted == False,
+                func.lower(Transaction.merchant) == tx.merchant.lower(),
+            ).update(
+                {"category": transaction_update.category},
+                synchronize_session=False,
+            )
 
     db.commit()
     db.refresh(tx)

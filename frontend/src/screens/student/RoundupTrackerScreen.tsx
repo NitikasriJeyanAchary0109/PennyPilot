@@ -144,7 +144,7 @@ export const RoundupTrackerScreen = ({ navigation }: { navigation: any }) => {
             <ArrowLeft size={20} color="#144a32" />
           </TouchableOpacity>
           <Text className="text-lg font-bold text-text-primary font-sans">
-            Round-up Accumulator
+            Round-ups
           </Text>
         </View>
         <View className="w-10" />
@@ -168,7 +168,7 @@ export const RoundupTrackerScreen = ({ navigation }: { navigation: any }) => {
         <View className="pt-3 border-t border-white/10">
           <View className="bg-white/10 rounded-xl p-3">
             <Text className="text-[10px] font-bold text-sage-light uppercase tracking-wider font-sans">
-              Micro-Deposits
+              Round-ups made
             </Text>
             <Text className="text-base font-bold text-white font-sans mt-0.5">
               {roundupCount} round-up{roundupCount === 1 ? "" : "s"}
@@ -214,7 +214,7 @@ export const RoundupTrackerScreen = ({ navigation }: { navigation: any }) => {
       {/* Activity List */}
       <View className="mb-2">
         <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-3">
-          Micro-Deposit Activity
+          Activity
         </Text>
 
         {error && (

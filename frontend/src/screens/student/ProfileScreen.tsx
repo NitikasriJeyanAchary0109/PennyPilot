@@ -1,16 +1,20 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert, confirmAction } from "../../utils/dialogs";
 import {
   User,
   Bell,
   PieChart,
+  Receipt,
+  KeyRound,
+  MonitorSmartphone,
   LogOut,
   ChevronRight,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
-import { apiService } from "../../services/api";
+import { apiService, getErrorMessage } from "../../services/api";
 import { ScreenContainer, Header, Card, Chip } from "../../components/ui";
 
 export const ProfileScreen = () => {
@@ -70,6 +74,23 @@ export const ProfileScreen = () => {
         },
       },
     ]);
+  };
+
+  const handleLogoutEverywhere = async () => {
+    triggerHaptic();
+    const ok = await confirmAction(
+      "Sign out of all devices?",
+      "You'll be signed out here too and will need to sign in again on every device.",
+      "Sign out everywhere"
+    );
+    if (!ok) return;
+    try {
+      await apiService.logoutEverywhere();
+    } catch (e: any) {
+      Alert.alert("Couldn't sign out everywhere", getErrorMessage(e, "Please try again."));
+      return;
+    }
+    await logout();
   };
 
   const displayName = userProfile?.full_name || "Penny Pilot User";
@@ -151,7 +172,7 @@ export const ProfileScreen = () => {
             navigation.navigate("Budgets");
           }}
           activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 min-h-[50px]"
+          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
           accessibilityRole="button"
           accessibilityLabel="Budgets and Spending Limits"
         >
@@ -161,6 +182,69 @@ export const ProfileScreen = () => {
             </View>
             <Text className="text-sm font-semibold text-text-primary font-sans">
               Budgets & Limits
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#707773" />
+        </TouchableOpacity>
+
+        {/* Transactions */}
+        <TouchableOpacity
+          onPress={() => {
+            triggerHaptic();
+            navigation.navigate("Transactions");
+          }}
+          activeOpacity={0.7}
+          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
+          accessibilityRole="button"
+          accessibilityLabel="Transactions, fix categories or remove entries"
+        >
+          <View className="flex-row items-center">
+            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
+              <Receipt size={16} color="#144a32" />
+            </View>
+            <Text className="text-sm font-semibold text-text-primary font-sans">
+              Transactions & Categories
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#707773" />
+        </TouchableOpacity>
+
+        {/* Change password */}
+        <TouchableOpacity
+          onPress={() => {
+            triggerHaptic();
+            navigation.navigate("ChangePassword");
+          }}
+          activeOpacity={0.7}
+          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
+          accessibilityRole="button"
+          accessibilityLabel="Change password"
+        >
+          <View className="flex-row items-center">
+            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
+              <KeyRound size={16} color="#144a32" />
+            </View>
+            <Text className="text-sm font-semibold text-text-primary font-sans">
+              Change Password
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#707773" />
+        </TouchableOpacity>
+
+        {/* Sign out everywhere */}
+        <TouchableOpacity
+          onPress={handleLogoutEverywhere}
+          activeOpacity={0.7}
+          className="flex-row items-center justify-between p-3.5 min-h-[50px]"
+          accessibilityRole="button"
+          accessibilityLabel="Sign out of all devices"
+        >
+          <View className="flex-row items-center">
+            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
+              <MonitorSmartphone size={16} color="#144a32" />
+            </View>
+            <Text className="text-sm font-semibold text-text-primary font-sans">
+              Sign Out of All Devices
             </Text>
           </View>
           <ChevronRight size={18} color="#707773" />

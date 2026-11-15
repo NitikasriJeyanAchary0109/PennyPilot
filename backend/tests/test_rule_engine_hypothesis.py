@@ -174,8 +174,11 @@ def test_property_forecast_velocity_monotonicity(
     date2 = goal_forecast(target, current, v2)
 
     assert date1 is not None and date2 is not None
-    assert date1 != GOAL_UNREACHABLE_DATE
-    assert date2 != GOAL_UNREACHABLE_DATE
+    # A goal more than ten years away reports the "cannot predict" sentinel, which
+    # is the latest possible date, so the ordering below still has to hold, and a
+    # faster pace can never turn a predictable goal into an unpredictable one.
+    if date1 != GOAL_UNREACHABLE_DATE:
+        assert date2 != GOAL_UNREACHABLE_DATE
     # Higher velocity must achieve the goal on the same day or earlier
     assert date2 <= date1
 

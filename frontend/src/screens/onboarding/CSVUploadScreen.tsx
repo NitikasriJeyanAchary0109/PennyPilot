@@ -4,10 +4,11 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  Alert,
+  
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import { ArrowLeft, UploadCloud, ShieldCheck, FileSpreadsheet, Info } from "lucide-react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";

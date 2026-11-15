@@ -20,7 +20,7 @@ import {
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
-import { Card } from "../../components/ui";
+import { Card, Header } from "../../components/ui";
 
 interface ChatMessage {
   id: string;
@@ -196,7 +196,14 @@ export const ChatScreen = () => {
       className="flex-1 bg-cream"
     >
       {/* Top Controls Header */}
-      <View className="bg-surface border-b border-border pt-3 pb-2.5 px-4 shadow-card">
+      <View className="bg-surface border-b border-border pt-4 pb-2.5 px-4 shadow-card">
+        <Header
+          title="Ask Penny Pilot"
+          subtitle="Your savings coach and money-basics tutor"
+          showLogo
+          showNotification={false}
+          className="px-0 mb-3"
+        />
         {/* Mode Switcher Tabs */}
         <View className="flex-row bg-cream p-1 rounded-2xl border border-border justify-center max-w-sm mx-auto">
           <TouchableOpacity
@@ -277,7 +284,7 @@ export const ChatScreen = () => {
         className="flex-1"
       >
         {activeMessages.length === 0 ? (
-          <View className="flex-1 justify-center my-4">
+          <View className="my-2">
             <Card variant="default" padding="lg" className="shadow-card mb-4 items-center">
               <View className="w-12 h-12 rounded-full bg-sage-light items-center justify-center mb-3 border border-border">
                 <Bot size={24} color="#144a32" />
@@ -298,7 +305,7 @@ export const ChatScreen = () => {
             <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-2 px-1">
               Suggested Questions:
             </Text>
-            <View className="space-y-2">
+            <View>
               {suggestionPrompts.map((prompt, idx) => (
                 <TouchableOpacity
                   key={idx}
@@ -430,12 +437,12 @@ export const ChatScreen = () => {
           onPress={() => handleSend()}
           disabled={!inputText.trim() || isTyping}
           className={`w-11 h-11 rounded-2xl items-center justify-center shadow-button ${
-            inputText.trim() && !isTyping ? "bg-primary" : "bg-text-muted/40"
+            inputText.trim() && !isTyping ? "bg-primary" : "bg-sage-light border border-border"
           }`}
           accessibilityRole="button"
           accessibilityLabel="Send message"
         >
-          <Send size={18} color="#ffffff" />
+          <Send size={18} color={inputText.trim() && !isTyping ? "#ffffff" : "#707773"} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

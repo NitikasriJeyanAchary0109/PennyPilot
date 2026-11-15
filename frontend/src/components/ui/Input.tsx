@@ -5,8 +5,11 @@ import {
   TextInput,
   TouchableOpacity,
   TextInputProps,
+  Platform,
 } from "react-native";
 import { Eye, EyeOff, AlertCircle } from "lucide-react-native";
+
+const WEB_NO_OUTLINE = { outlineStyle: "none" } as any;
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -39,7 +42,10 @@ export const Input: React.FC<InputProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const isSecure = isPassword && !showPassword;
+  // `secureTextEntry` is honoured too, so a password field can never end up in
+  // plain text just because a screen used the React Native prop name.
+  const passwordField = isPassword || !!secureTextEntry;
+  const isSecure = passwordField && !showPassword;
 
   return (
     <View className={`w-full mb-4 ${containerClassName}`}>
@@ -75,14 +81,16 @@ export const Input: React.FC<InputProps> = ({
             setIsFocused(false);
             if (onBlur) onBlur(e);
           }}
-          style={style}
+          // On web the browser's own focus ring drew a second, square box inside
+          // the rounded field; the field's border already shows focus.
+          style={[Platform.OS === "web" ? WEB_NO_OUTLINE : null, style]}
           accessibilityLabel={accessibilityLabel || label}
           accessibilityHint={accessibilityHint}
           aria-invalid={!!error}
           {...rest}
         />
 
-        {isPassword && (
+        {passwordField && (
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

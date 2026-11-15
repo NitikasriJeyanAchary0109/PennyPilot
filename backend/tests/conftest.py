@@ -1,6 +1,7 @@
 """Shared pytest fixtures for the backend test suite."""
 
 import datetime
+import os
 
 import pytest
 from app.database import Base, get_db
@@ -12,13 +13,20 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-# Use in-memory SQLite with StaticPool so all connections share the same memory DB
-TEST_DATABASE_URL = "sqlite:///:memory:"
-engine = create_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# By default every test runs on in-memory SQLite (fast, no services needed).
+# Set TEST_DATABASE_URL to a PostgreSQL URL to run the same suite on PostgreSQL;
+# CI does this so Postgres-only behaviour (Numeric, row locks, case-insensitive
+# matching) is exercised too. Use a scratch database: the tables are created and
+# dropped by the test run.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
+if TEST_DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(
+        TEST_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+else:
+    engine = create_engine(TEST_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 import app.database as app_db
@@ -38,6 +46,18 @@ def _fresh_ai_reply_cache():
     clear_reply_cache()
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limiters():
+    """Throttle counters are process-wide; every test starts with a clean slate."""
+    from app.utils.rate_limit import ALL_LIMITERS
+
+    for limiter in ALL_LIMITERS:
+        limiter.clear()
+    yield
+    for limiter in ALL_LIMITERS:
+        limiter.clear()
+
+
 app_db.engine = engine
 app_main.engine = engine
 
@@ -47,6 +67,21 @@ def setup_test_db():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+def _wipe_committed_rows():
+    """
+    Tests call session.commit(), which really commits on PostgreSQL, so rows would
+    leak into the next test. Empty every table between tests there. (SQLite keeps
+    its single in-memory transaction, which the rollback above discards.)
+    """
+    if engine.dialect.name == "sqlite":
+        return
+    from sqlalchemy import text
+
+    names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
 
 
 @pytest.fixture
@@ -60,6 +95,7 @@ def db():
     session.close()
     transaction.rollback()
     connection.close()
+    _wipe_committed_rows()
 
 
 @pytest.fixture

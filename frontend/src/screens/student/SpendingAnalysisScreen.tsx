@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import { ArrowLeft, FileSpreadsheet, Repeat, Sparkles } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
@@ -16,6 +17,13 @@ import {
 const formatINR = (val: string | number | null | undefined): string =>
   new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number(val ?? 0));
+
+// Same figure with a fixed two decimals, so a column of amounts lines up.
+const formatINR2 = (val: string | number | null | undefined): string =>
+  new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(val ?? 0));
 
@@ -148,6 +156,11 @@ export const SpendingAnalysisScreen = ({ navigation }: { navigation: any }) => {
               {analysis.months_covered === 1 ? "" : "s"} of data ·{" "}
               {analysis.transaction_count} transactions
             </Text>
+            {analysis.current_month_excluded && (
+              <Text className="text-[11px] text-sage-light font-sans mt-1 opacity-80">
+                This month isn't counted until it's over.
+              </Text>
+            )}
 
             <View className="flex-row pt-3 mt-3 border-t border-white/10">
               <View className="flex-1 bg-white/10 rounded-xl p-3 mr-1.5">
@@ -186,7 +199,7 @@ export const SpendingAnalysisScreen = ({ navigation }: { navigation: any }) => {
                     {cat.category}
                   </Text>
                   <Text className="text-xs text-text-secondary font-sans">
-                    ₹{formatINR(cat.monthly_average)}/mo · {formatINR(cat.share_percent)}%
+                    ₹{formatINR2(cat.monthly_average)}/mo · {formatINR(cat.share_percent)}%
                   </Text>
                 </View>
                 <ProgressBar
@@ -232,7 +245,7 @@ export const SpendingAnalysisScreen = ({ navigation }: { navigation: any }) => {
                     </Text>
                   </View>
                   <Text className="text-sm font-bold text-text-primary font-sans">
-                    ₹{formatINR(m.typical_amount)}
+                    ₹{formatINR2(m.typical_amount)}
                   </Text>
                 </View>
               ))}
@@ -262,7 +275,12 @@ export const SpendingAnalysisScreen = ({ navigation }: { navigation: any }) => {
             </Text>
           </Card>
 
-          <Button title="Continue" variant="primary" size="lg" onPress={handleContinue} />
+          <Button
+            title={hasCompletedOnboarding ? "Done" : "Continue"}
+            variant="primary"
+            size="lg"
+            onPress={handleContinue}
+          />
         </View>
       )}
     </ScreenContainer>

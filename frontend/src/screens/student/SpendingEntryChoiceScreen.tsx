@@ -101,10 +101,11 @@ export default function SpendingEntryChoiceScreen({ navigation }: { navigation: 
         <ShieldCheck size={20} color="#144a32" className="mt-0.5 mr-3" />
         <View className="flex-1">
           <Text className="font-sans font-semibold text-xs text-text">
-            Your data is strictly private
+            Where your data goes
           </Text>
           <Text className="mt-0.5 font-sans text-[11px] text-text-secondary leading-relaxed">
-            Penny Pilot processes your financial information securely to personalize your savings insights.
+            It's stored on the Penny Pilot server. The AI assistant runs on that same server, not on
+            an outside AI service, and no bank account is connected.
           </Text>
         </View>
       </Card>

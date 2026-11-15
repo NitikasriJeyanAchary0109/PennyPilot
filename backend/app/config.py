@@ -63,6 +63,19 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "*"
 
     # ==========================
+    # Password reset e-mail
+    # ==========================
+    # Without SMTP_HOST no e-mail is sent: in development the reset code is
+    # written to the server log so the flow can be tried locally; in production
+    # nothing is logged and the request still answers the same way.
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    MAIL_FROM: str = "Penny Pilot <no-reply@pennypilot.local>"
+
+    # ==========================
     # Pydantic Settings
     # ==========================
     model_config = SettingsConfigDict(

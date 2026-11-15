@@ -24,6 +24,17 @@ export const setUnauthorizedHandler = (handler: (() => void) | null) => {
   unauthorizedHandler = handler;
 };
 
+/** One FastAPI/Pydantic validation message, worded for a person. */
+const friendlyValidationMessage = (msg: string): string => {
+  // The e-mail validator explains RFC details ("The part after the @-sign is a
+  // special-use or reserved name…"); the user only needs to know it's invalid.
+  if (/^value is not a valid email address/i.test(msg)) {
+    return "Enter a valid email address.";
+  }
+  const text = msg.replace(/^Value error,\s*/i, "").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+};
+
 /** Turns an axios error into a message that is safe and useful to show a user. */
 export const getErrorMessage = (
   error: any,
@@ -34,7 +45,7 @@ export const getErrorMessage = (
   if (Array.isArray(detail) && detail.length > 0) {
     // FastAPI validation errors: [{ msg: "Value error, ..." }]
     return detail
-      .map((d: any) => String(d?.msg ?? "").replace(/^Value error,\s*/i, ""))
+      .map((d: any) => friendlyValidationMessage(String(d?.msg ?? "")))
       .filter(Boolean)
       .join(" ");
   }
@@ -174,6 +185,8 @@ export interface WellnessReport {
 
 export interface SpendingAnalysis {
   has_data: boolean;
+  /** True when the month in progress was left out of the averages. */
+  current_month_excluded?: boolean;
   period_start?: string | null;
   period_end?: string | null;
   months_covered: number;
@@ -226,6 +239,20 @@ export const apiService = {
     const response = await api.get("/auth/me");
     return response.data;
   },
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    await api.post("/auth/change-password", {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
+  // Always succeeds from the caller's point of view (the server doesn't reveal
+  // whether the address has an account).
+  forgotPassword: async (email: string) => {
+    await api.post("/auth/forgot-password", { email });
+  },
+  resetPassword: async (code: string, newPassword: string) => {
+    await api.post("/auth/reset-password", { code, new_password: newPassword });
+  },
 
   // Transactions
   getTransactions: async (params?: {
@@ -271,6 +298,20 @@ export const apiService = {
       roundup_applied: response.data.roundup_applied,
       roundup_details: response.data.roundup_details,
     };
+  },
+  updateTransaction: async (
+    transactionId: number,
+    data: { merchant?: string; category?: string },
+    applyToMerchant = false
+  ) => {
+    const response = await api.put(`/transactions/${transactionId}`, data, {
+      params: applyToMerchant ? { apply_to_merchant: true } : undefined,
+    });
+    return mapTransaction(response.data);
+  },
+  deleteTransaction: async (transactionId: number) => {
+    const response = await api.delete(`/transactions/${transactionId}`);
+    return response.data;
   },
   uploadStatement: async (formData: FormData) => {
     const response = await api.post("/transactions/upload", formData, {
@@ -319,9 +360,9 @@ export const apiService = {
     const response = await api.put(`/goals/${goalId}`, payload);
     return mapGoal(response.data);
   },
-  deleteGoal: async (goalId: number) => {
-    const response = await api.delete(`/goals/${goalId}`);
-    return response.data;
+  // Money already saved in the goal is moved back to general savings (force).
+  deleteGoal: async (goalId: number, force = false) => {
+    await api.delete(`/goals/${goalId}`, { params: force ? { force: true } : undefined });
   },
   withdrawGoal: async (goalId: number, data: { amount: number; reason: string }) => {
     const response = await api.post(`/goals/${goalId}/withdraw`, data);
@@ -331,6 +372,18 @@ export const apiService = {
       remaining: string | number;
       goal_status: string;
       message: string;
+    };
+  },
+  // Deterministic: how much per week this goal needs versus what is being saved.
+  // Rejects with 400 when the goal has no target date.
+  getGoalFeasibility: async (goalId: number) => {
+    const response = await api.get(`/calculations/goal-feasibility/${goalId}`);
+    return response.data as {
+      goal_id: number;
+      status: "ahead" | "on-track" | "behind";
+      required_weekly_savings: string;
+      remaining_amount: string;
+      current_weekly_savings_rate?: string;
     };
   },
   getGoalForecast: async (goalId: number) => {
@@ -358,10 +411,6 @@ export const apiService = {
   },
 
   // Roundups & savings
-  getRoundups: async () => {
-    const response = await api.get("/roundups/");
-    return response.data;
-  },
   getRoundupStats: async (sinceDays?: number) => {
     const response = await api.get("/roundups/stats", {
       params: sinceDays ? { since_days: sinceDays } : undefined,
@@ -489,10 +538,6 @@ export const apiService = {
     );
     return response.data as { response: string; disclaimer: string };
   },
-  forecastSavings: async (data: { goal_id: number; monthly_contribution: number }) => {
-    const response = await api.post("/forecast/", data, { timeout: AI_TIMEOUT_MS });
-    return response.data;
-  },
   // The score and a plain summary come back immediately...
   getStressMeter: async (timeframe_days: number = 30) => {
     const response = await api.post("/wellness/score", { timeframe_days });
@@ -520,6 +565,13 @@ export const apiService = {
   markAllNotificationsRead: async () => {
     const response = await api.post("/notifications/read-all");
     return response.data;
+  },
+  deleteNotification: async (notifId: number) => {
+    await api.delete(`/notifications/${notifId}`);
+  },
+  clearNotifications: async () => {
+    const response = await api.delete("/notifications/");
+    return response.data as { removed: number };
   },
 };
 

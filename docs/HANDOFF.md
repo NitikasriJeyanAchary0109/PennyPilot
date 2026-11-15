@@ -69,7 +69,7 @@
 
 | Fact | Value |
 |---|---|
-| Python version | **3.9** (pinned in `pyproject.toml` and CI) |
+| Python version | **3.11** (pinned in `pyproject.toml`, CI and the Dockerfile; `python-multipart` ≥ 0.0.31 needs 3.10+) |
 | bcrypt | `bcrypt==5.0.0`, `rounds=12` (no passlib) |
 | App scheme | `pennypilot://` |
 | App slug | `penny-pilot` |

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, TouchableOpacity, Alert, TextInput } from "react-native";
+import { View, Text, TouchableOpacity, TextInput } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
   ArrowLeft,
   Sparkles,

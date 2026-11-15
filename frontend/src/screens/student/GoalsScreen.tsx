@@ -20,8 +20,16 @@ interface GoalItem {
   saved: number;
   target: number;
   deadline?: string;
+  status?: string;
   progress_percentage?: number;
 }
+
+/**
+ * The goal the backend sends round-ups to: the oldest active one
+ * (ledger.pick_roundup_goal). The list arrives in that same order.
+ */
+const roundupGoalIdOf = (goals: GoalItem[]): number | undefined =>
+  goals.find((g) => g.status === "active")?.goal_id;
 
 export const GoalsScreen = () => {
   const navigation = useNavigation<any>();
@@ -65,6 +73,8 @@ export const GoalsScreen = () => {
     setRefreshing(false);
   };
 
+  const roundupGoalId = roundupGoalIdOf(goals);
+
   const formatINR = (val: number): string => {
     return new Intl.NumberFormat("en-IN", {
       minimumFractionDigits: 2,
@@ -80,8 +90,8 @@ export const GoalsScreen = () => {
     >
       {/* Brand Header */}
       <Header
-        title="Dream Engine"
-        subtitle="Your automated savings roadmap"
+        title="Goals"
+        subtitle="What your round-ups are saving toward"
         showLogo
         showNotification={false}
         rightAction={
@@ -116,9 +126,9 @@ export const GoalsScreen = () => {
       ) : goals.length === 0 && !error ? (
         <Card variant="default" padding="lg" className="my-6 shadow-card">
           <EmptyState
-            title="No dreams set yet"
-            description="Set your first savings goal and Penny Pilot will automatically route spare change toward it."
-            actionTitle="Start a new dream →"
+            title="No goals yet"
+            description="Set your first savings goal and Penny Pilot will round up each purchase toward it."
+            actionTitle="Create a goal →"
             onAction={() => {
               triggerHaptic();
               navigation.navigate("GoalCreation");
@@ -129,6 +139,8 @@ export const GoalsScreen = () => {
       ) : goals.length === 0 ? null : (
         <View className="mb-6 space-y-3.5">
           {goals.map((goal, idx) => {
+            const isRoundupGoal = goal.goal_id === roundupGoalId;
+            const isCompleted = goal.status === "completed";
             const deadlineStr = goal.deadline
               ? new Date(goal.deadline).toLocaleDateString("en-IN", {
                   month: "short",
@@ -163,6 +175,23 @@ export const GoalsScreen = () => {
                         >
                           {goal.goal_name}
                         </Text>
+                        {(isRoundupGoal || isCompleted) && (
+                          <View className="flex-row mt-1">
+                            <View
+                              className={`px-2 py-0.5 rounded-full ${
+                                isCompleted ? "bg-gold-light" : "bg-primary-tint"
+                              }`}
+                            >
+                              <Text
+                                className={`text-[10px] font-bold font-sans ${
+                                  isCompleted ? "text-gold-text" : "text-primary"
+                                }`}
+                              >
+                                {isCompleted ? "Reached" : "Receiving round-ups"}
+                              </Text>
+                            </View>
+                          </View>
+                        )}
                         {deadlineStr && (
                           <View className="flex-row items-center mt-0.5">
                             <Calendar size={11} color="#666e69" />
@@ -209,14 +238,17 @@ export const GoalsScreen = () => {
             );
           })}
 
+          <Text className="text-[11px] text-text-muted font-sans leading-relaxed px-1 mb-3">
+            Round-ups go to your oldest active goal. When it's reached, the next one takes over.
+          </Text>
+
           <Button
-            title="+ Start another dream"
+            title="Add another goal"
             variant="secondary"
             onPress={() => {
               triggerHaptic();
               navigation.navigate("GoalCreation");
             }}
-            className="mt-2"
           />
         </View>
       )}

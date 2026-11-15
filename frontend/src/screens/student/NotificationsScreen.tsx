@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { ArrowLeft, Bell, CheckCheck, Clock } from "lucide-react-native";
+import { ArrowLeft, Bell, CheckCheck, Clock, Trash2, X } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
 import { Notification } from "../../types";
+import { Alert, confirmAction } from "../../utils/dialogs";
 import {
   ScreenContainer,
   Card,
@@ -77,6 +78,34 @@ export const NotificationsScreen = () => {
     }
   };
 
+  const handleDelete = async (notifId: number) => {
+    triggerHaptic();
+    const before = notifications;
+    setNotifications((prev) => prev.filter((n) => n.notif_id !== notifId));
+    try {
+      await apiService.deleteNotification(notifId);
+    } catch (e: any) {
+      setNotifications(before);
+      Alert.alert("Couldn't remove it", getErrorMessage(e, "Please try again."));
+    }
+  };
+
+  const handleClearAll = async () => {
+    triggerHaptic();
+    const ok = await confirmAction(
+      "Clear all notifications?",
+      "This removes every notification. It can't be undone.",
+      "Clear all"
+    );
+    if (!ok) return;
+    try {
+      await apiService.clearNotifications();
+      setNotifications([]);
+    } catch (e: any) {
+      Alert.alert("Couldn't clear", getErrorMessage(e, "Please try again."));
+    }
+  };
+
   const unreadCount = notifications.filter((n) => n.status !== "read").length;
 
   return (
@@ -112,6 +141,19 @@ export const NotificationsScreen = () => {
           </View>
         </View>
 
+        <View className="flex-row items-center">
+        {notifications.length > 0 && (
+          <TouchableOpacity
+            onPress={handleClearAll}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            className="flex-row items-center px-3 py-2 rounded-xl bg-white border border-danger/30 mr-2"
+            accessibilityRole="button"
+            accessibilityLabel="Clear all notifications"
+          >
+            <Trash2 size={14} color="#b3261e" />
+            <Text className="text-xs font-bold text-danger font-sans ml-1.5">Clear</Text>
+          </TouchableOpacity>
+        )}
         {unreadCount > 0 && (
           <TouchableOpacity
             onPress={handleMarkAllRead}
@@ -126,6 +168,7 @@ export const NotificationsScreen = () => {
             </Text>
           </TouchableOpacity>
         )}
+        </View>
       </View>
 
       {/* Content */}
@@ -207,6 +250,15 @@ export const NotificationsScreen = () => {
                         className="py-0 px-2 h-5"
                       />
                     )}
+                    <TouchableOpacity
+                      onPress={() => handleDelete(item.notif_id)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      className="ml-2"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove notification: ${item.title}`}
+                    >
+                      <X size={16} color="#707773" />
+                    </TouchableOpacity>
                   </View>
 
                   <Text className="text-xs text-text-secondary font-sans leading-relaxed pl-10 mb-2">

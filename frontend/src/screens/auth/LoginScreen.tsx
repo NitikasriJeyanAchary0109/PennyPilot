@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { useAuth } from "../../hooks/useAuth";
@@ -56,6 +57,7 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
   };
 
   const handleLogin = async () => {
+    if (loading) return; // Enter and the button can both fire
     if (!email || !password) {
       setErrorMsg("Please enter both email and password.");
       return;
@@ -164,7 +166,19 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
           }}
           isPassword
           required
+          returnKeyType="go"
+          onSubmitEditing={handleLogin}
         />
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate("ForgotPassword")}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          className="self-end -mt-2 mb-3"
+          accessibilityRole="button"
+          accessibilityLabel="Forgot your password?"
+        >
+          <Text className="text-xs font-semibold text-primary">Forgot password?</Text>
+        </TouchableOpacity>
 
         <Button
           title="Sign in →"

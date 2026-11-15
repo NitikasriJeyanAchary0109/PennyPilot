@@ -8,6 +8,7 @@ import { Home, Target, LineChart, MessageSquare, User, LayoutDashboard, Trending
 // Authentication Screens
 import LoginScreen from "../screens/auth/LoginScreen";
 import RegisterScreen from "../screens/auth/RegisterScreen";
+import ForgotPasswordScreen from "../screens/auth/ForgotPasswordScreen";
 
 // Onboarding Screens
 import CSVUploadScreen from "../screens/onboarding/CSVUploadScreen";
@@ -29,6 +30,8 @@ import EmergencyWithdrawalScreen from "../screens/student/EmergencyWithdrawalScr
 import ProfileScreen from "../screens/student/ProfileScreen";
 import NotificationsScreen from "../screens/student/NotificationsScreen";
 import BudgetsScreen from "../screens/student/BudgetsScreen";
+import TransactionsScreen from "../screens/student/TransactionsScreen";
+import ChangePasswordScreen from "../screens/student/ChangePasswordScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -175,6 +178,8 @@ function StudentStackScreen() {
         name="Budgets" 
         component={BudgetsScreen} 
       />
+      <StudentStackNavigator.Screen name="Transactions" component={TransactionsScreen} />
+      <StudentStackNavigator.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </StudentStackNavigator.Navigator>
   );
 }
@@ -221,6 +226,7 @@ export const RootNavigator = () => {
         <>
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         </>
       ) : hasCompletedOnboarding ? (
         <Stack.Screen

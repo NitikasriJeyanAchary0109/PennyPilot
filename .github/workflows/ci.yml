@@ -34,10 +34,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.9
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.9"
+          python-version: "3.11"
           cache: "pip"
 
       - name: Install dependencies
@@ -62,6 +62,14 @@ jobs:
           DATABASE_URL: "sqlite:///:memory:"
         run: |
           PYTHONPATH=backend pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+
+      - name: Run the same tests on PostgreSQL
+        env:
+          PGPASSWORD: password123
+          TEST_DATABASE_URL: "postgresql://postgres:password123@localhost:5432/sparechange_test"
+        run: |
+          psql -h localhost -U postgres -d sparechange -c "CREATE DATABASE sparechange_test"
+          PYTHONPATH=backend pytest -q -p no:cacheprovider
 
       - name: Verify migrations build exactly the schema the models expect (PostgreSQL)
         env:

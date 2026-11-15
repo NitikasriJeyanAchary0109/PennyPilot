@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { View, Text, TouchableOpacity, TextInput, Alert, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, TextInput, ScrollView } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
   ArrowLeft,
   Home,
@@ -123,7 +124,7 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
           <ArrowLeft size={22} color="#144a32" />
         </TouchableOpacity>
         <Text className="font-sans font-bold text-lg text-primary">
-          Step 1: Income & Expenses
+          Income & expenses
         </Text>
       </View>
 

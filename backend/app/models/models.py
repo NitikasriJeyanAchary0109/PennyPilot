@@ -115,6 +115,29 @@ class User(Base):
 # ==========================================================
 
 
+class PasswordReset(Base):
+    """One-time password-reset code. Only a SHA-256 hash of the code is stored."""
+
+    __tablename__ = "password_resets"
+
+    reset_id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    token_hash = Column(String, unique=True, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    expires_at = Column(DateTime, nullable=False)
+
+    used_at = Column(DateTime)
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
 

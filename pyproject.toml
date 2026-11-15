@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.ruff]
 line-length = 88
-target-version = "py39"
+target-version = "py311"
 exclude = [
     ".git",
     ".venv",
@@ -34,7 +34,7 @@ ignore = [
 
 [tool.black]
 line-length = 88
-target-version = ["py39"]
+target-version = ["py311"]
 exclude = '''
 /(
     \.git
@@ -48,7 +48,7 @@ exclude = '''
 '''
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 warn_return_any = false
 warn_unused_configs = true
 ignore_missing_imports = true

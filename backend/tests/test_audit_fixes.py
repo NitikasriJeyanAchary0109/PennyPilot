@@ -506,50 +506,6 @@ def test_budget_category_duplicates_are_case_insensitive(client, headers):
     assert dup.status_code == 409
 
 
-# ------------------------------------------------------------ calculations
-def test_stress_score_uses_last_30_days_only(client, db, student_user, headers):
-    old = NOW - datetime.timedelta(days=200)
-    db.add_all(
-        [
-            Savings(
-                user_id=student_user.user_id,
-                amount=Decimal("9000"),
-                source="manual",
-                created_at=old,
-            ),
-            Transaction(
-                user_id=student_user.user_id,
-                amount=Decimal("90000"),
-                category="Food",
-                merchant="Old",
-                type="debit",
-                transaction_date=old,
-            ),
-        ]
-    )
-    db.commit()
-    body = client.get("/api/calculations/stress-score", headers=headers).json()
-    assert body["monthly_savings"] == "0.00"
-    assert body["monthly_spend"] == "0.00"
-
-
-def test_roundup_projection_uses_actual_roundups(client, db, student_user, headers):
-    db.add(
-        Savings(
-            user_id=student_user.user_id,
-            amount=Decimal("30"),
-            source="round_up",
-            created_at=NOW - datetime.timedelta(days=10),
-        )
-    )
-    db.commit()
-    body = client.get(
-        "/api/calculations/round-up-projection?months=2", headers=headers
-    ).json()
-    assert body["average_monthly_roundup"] == "30.00"
-    assert body["projected_roundup_savings"] == "60.00"
-
-
 # ---------------------------------------------------------------- wellness
 def test_wellness_fallback_is_factual_not_invented(client, headers):
     res = client.get("/api/wellness/score", headers=headers)
@@ -975,7 +931,17 @@ def test_demo_seed_is_complete_and_idempotent(client, db):
     assert db.query(Savings).count() == 3
     assert goals[0]["progress_percentage"] > 0
     analysis = client.get("/api/analysis/spending?months=36", headers=headers).json()
-    assert analysis["has_data"] is True and analysis["transaction_count"] == 81
+    # 81 imported rows plus this month's allowance, which the analysis leaves out
+    # while the month is still in progress.
+    assert analysis["has_data"] is True
+    assert analysis["transaction_count"] == (
+        81 if analysis["current_month_excluded"] else 82
+    )
+    budgets = client.get("/api/budgets/", headers=headers).json()
+    assert {b["category"] for b in budgets} == {"Food", "Transport", "Subscriptions"}
+    # With this month's income recorded the score is judged against it.
+    summary = client.get("/api/wellness/score", headers=headers).json()["ai_summary"]
+    assert "No income was recorded" not in summary
 
 
 # ------------------------------------- wellness: scores first, narration second

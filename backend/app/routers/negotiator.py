@@ -14,14 +14,9 @@ Architecture contract
 
 Persistence note
 ----------------
-The existing AIRecommendation ORM model requires a budget_id FK (Budget table),
-so it cannot be written directly by user_id alone without a prior Budget row.
-
-# TODO: confirm with Member 1 — we need either:
-#   (a) A new standalone NegotiatorLog table  (user_id, rec_type, input_json, response, created_at)
-#   (b) Or relax the budget_id FK to nullable on AIRecommendation
-# Until then, recommendations are persisted to ChatHistory (same user_id link,
-# already proven working) with a "negotiator:" prefix so they're queryable.
+AIRecommendation requires a budget_id FK, so it can't be written by user_id alone.
+Recommendations are therefore stored in ChatHistory (same user_id link) with a
+"negotiator:" prefix so they stay queryable.
 """
 
 from __future__ import annotations

@@ -12,6 +12,7 @@ from app.schemas.schemas import FinancialHealthResponse, StressRequest
 from app.services.ai_engine import call_llama
 from app.services.ledger import (
     calculate_spent_amount,
+    recent_credit_total,
     recent_debit_total,
     recent_savings_amounts,
 )
@@ -54,6 +55,18 @@ def _calculate_wellness_metrics(db: Session, user_id: int, timeframe_days: int):
         spend_in_window / Decimal(timeframe_days) * Decimal("30")
     ).quantize(Decimal("0.01"))
 
+    # 3b. Income recorded in the window, scaled to a month. Known income makes the
+    # score relative to what this student actually has; without it fixed
+    # benchmarks apply (and the summary says so).
+    income_in_window = recent_credit_total(db, user_id, timeframe_days)
+    monthly_income = (
+        (income_in_window / Decimal(timeframe_days) * Decimal("30")).quantize(
+            Decimal("0.01")
+        )
+        if income_in_window > 0
+        else None
+    )
+
     # 4. Budget overruns in each budget's current period
     budget_overruns = 0
     top_overspend_category = None
@@ -72,7 +85,9 @@ def _calculate_wellness_metrics(db: Session, user_id: int, timeframe_days: int):
                 top_overspend_category = budget.category
 
     # Compute stress score (0-100)
-    score = stress_score(monthly_savings, spend_velocity, budget_overruns)
+    score = stress_score(
+        monthly_savings, spend_velocity, budget_overruns, monthly_income
+    )
     health_score = max(100 - score, 0)
 
     # Assemble reasons list
@@ -87,8 +102,16 @@ def _calculate_wellness_metrics(db: Session, user_id: int, timeframe_days: int):
             f"Exceeded budget limit in {budget_overruns} category/categories"
         )
 
-    if spend_velocity > HIGH_SPEND_THRESHOLD:
+    if monthly_income is not None:
+        if spend_velocity > monthly_income:
+            reasons.append("Spending is higher than the income you recorded")
+    elif spend_velocity > HIGH_SPEND_THRESHOLD:
         reasons.append("High overall spending volume detected this month")
+
+    if monthly_income is None:
+        reasons.append(
+            "No income was recorded in this period, so standard benchmarks were used"
+        )
 
     suggestions_context = {
         "monthly_savings": float(monthly_savings),
@@ -105,7 +128,7 @@ def _factual_summary(health_score: int, reasons: list) -> str:
     if reasons:
         return (
             f"Your financial wellness score is {health_score}/100. "
-            + "; ".join(reasons)
+            + ". ".join(reasons)
             + "."
         )
     return (
@@ -251,27 +274,6 @@ async def generate_wellness_score_post(
 ):
     """
     POST-equivalent endpoint for wellness analysis, supporting JSON-based timeframe configuration.
-    """
-    return await get_wellness_score(
-        timeframe_days=request.timeframe_days,
-        current_user=current_user,
-        db=db,
-    )
-
-
-@router.post(
-    "/stress/",
-    response_model=FinancialHealthResponse,
-    status_code=status.HTTP_200_OK,
-    deprecated=True,
-)
-async def generate_stress_meter_post_compat(
-    request: StressRequest,
-    current_user: User = Depends(require_student),
-    db: Session = Depends(get_db),
-):
-    """
-    POST compatibility endpoint for stress analysis.
     """
     return await get_wellness_score(
         timeframe_days=request.timeframe_days,
