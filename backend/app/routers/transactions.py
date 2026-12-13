@@ -196,6 +196,7 @@ async def record_transaction(
             transaction=db_transaction,
             goal=active_goal,
             checking_balance=estimate_checking_balance(db, current_user.user_id),
+            step=current_user.roundup_step,
         )
 
         if roundup_result.get("success"):
@@ -347,6 +348,10 @@ def update_transaction(
             detail="Transaction not found or access denied.",
         )
 
+    original_merchant = tx.merchant
+    prev_amount = tx.amount
+    prev_category = tx.category
+
     # Check amount edit constraint
     if transaction_update.amount is not None and transaction_update.amount != tx.amount:
         if tx.is_round_up_applied:
@@ -364,11 +369,30 @@ def update_transaction(
             db.query(Transaction).filter(
                 Transaction.user_id == current_user.user_id,
                 Transaction.is_deleted == False,
-                func.lower(Transaction.merchant) == tx.merchant.lower(),
+                func.lower(Transaction.merchant) == original_merchant.lower(),
             ).update(
                 {"category": transaction_update.category},
                 synchronize_session=False,
             )
+
+    db.add(
+        AuditLog(
+            user_id=current_user.user_id,
+            trans_id=tx.id,
+            action="update",
+            entity_type="transaction",
+            entity_id=tx.id,
+            performed_by=f"user_{current_user.user_id}",
+            timestamp=datetime.utcnow(),
+        )
+    )
+
+    if tx.type == "debit" and (
+        tx.amount != prev_amount
+        or (tx.category or "").lower() != (prev_category or "").lower()
+    ):
+        if tx.category:
+            check_budget_alert(db, current_user.user_id, tx.category)
 
     db.commit()
     db.refresh(tx)

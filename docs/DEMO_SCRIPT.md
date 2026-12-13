@@ -23,7 +23,7 @@ still works and says plainly that the AI text is unavailable.
 ## The story in 30 seconds
 
 "Students lose small amounts every day and never save them. Penny Pilot rounds each purchase up to the next rupee
-(or next ₹10 for whole-rupee amounts) and puts the difference into a savings goal. The rule I care most about: **the
+(or next ₹10 for whole-rupee amounts; a student can pick their own step, ₹1–₹500, under Profile → Round-up rule) and puts the difference into a savings goal. The rule I care most about: **the
 backend computes every number, the AI only words them, and the app only shows them** — and a guard rejects any AI
 reply that contains a figure the backend didn't supply."
 
@@ -46,7 +46,7 @@ reply that contains a figure the backend didn't supply."
 - **AI off the critical path** — instant factual answers first, AI wording second; one model call is abandoned after 45 s and never retried.
 - **Money is a ledger** — balances change only through recorded entries (deposit, round-up, withdrawal), never by editing a total.
 - **Auth** — 15-minute JWT with a session id, opaque single-use refresh tokens (only a hash is stored), session-wide logout, throttling on every sign-in path.
-- **Schema safety** — Alembic migrations 001–010 plus a check that they build exactly the model schema; CI runs the whole test suite on PostgreSQL as well as SQLite.
+- **Schema safety** — Alembic migrations 001–011 plus a check that they build exactly the model schema; CI runs the whole test suite on PostgreSQL as well as SQLite.
 
 ## Say this before they ask
 

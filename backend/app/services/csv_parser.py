@@ -186,13 +186,16 @@ def parse_transactions_csv(csv_bytes: bytes) -> Dict[str, Any]:
         if "category" in columns:
             category = str(row.get("category", "")).strip()
             if not category:
-                row_errors.append(
-                    {
-                        "row": row_num,
-                        "column": "category",
-                        "error": "Category is missing",
-                    }
-                )
+                if description:
+                    category, merchant_hint = categorize(description, tx_type)
+                else:
+                    row_errors.append(
+                        {
+                            "row": row_num,
+                            "column": "category",
+                            "error": "Category is missing",
+                        }
+                    )
         elif description:
             category, merchant_hint = categorize(description, tx_type)
         else:

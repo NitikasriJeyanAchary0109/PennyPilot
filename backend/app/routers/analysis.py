@@ -96,4 +96,5 @@ def get_spending_profile(
             for t in rows
         ],
         today=datetime.datetime.utcnow().date(),
+        roundup_step=current_user.roundup_step,
     )

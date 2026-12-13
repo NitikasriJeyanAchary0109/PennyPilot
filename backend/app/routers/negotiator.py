@@ -10,13 +10,7 @@ Architecture contract
   AI call. The LLM only narrates numbers it receives — it never calculates them.
 - On AIEngineError the endpoint raises HTTP 503. No mocked/fallback advice.
 - READS from Goal, Budget, FinancialHealth, Savings tables (read-only).
-- WRITES only to the recommendations store (see persistence note below).
-
-Persistence note
-----------------
-AIRecommendation requires a budget_id FK, so it can't be written by user_id alone.
-Recommendations are therefore stored in ChatHistory (same user_id link) with a
-"negotiator:" prefix so they stay queryable.
+- WRITES recommendations to the `ai_recommendations` table (`budget_id` is nullable).
 """
 
 from __future__ import annotations
@@ -36,7 +30,11 @@ from app.models.models import (
     User,
 )
 from app.services.ai_engine import AIEngineError, call_llama, user_facing_error
-from app.services.ledger import calculate_spent_amount, recent_savings_amounts
+from app.services.ledger import (
+    calculate_spent_amount,
+    pick_roundup_goal,
+    recent_savings_amounts,
+)
 from app.services.rule_engine import (
     GOAL_UNREACHABLE_DATE,
     goal_forecast,
@@ -136,19 +134,8 @@ KNOWN_SUBSCRIPTIONS = [
 
 
 def _primary_goal(user_id: int, db: Session) -> Optional[Goal]:
-    """The active goal with the highest saved amount (most progressed)."""
-    goals = (
-        db.query(Goal)
-        .filter(
-            Goal.user_id == user_id,
-            Goal.status == "active",
-            Goal.is_deleted == False,
-        )
-        .all()
-    )
-    if not goals:
-        return None
-    return max(goals, key=lambda g: Decimal(str(g.current_amount)))
+    """The primary active goal (oldest active goal, matching round-up routing)."""
+    return pick_roundup_goal(db, user_id)
 
 
 def _compute_goal_impact(
@@ -214,25 +201,31 @@ def _compute_budget_status(
     Returns "no_budget" when the student has no budget for the category — an
     absent budget is not the same thing as a healthy one.
     """
-    budget_row: Optional[Budget] = (
+    budget_rows = (
         db.query(Budget)
         .filter(
             Budget.user_id == user_id,
             func.lower(Budget.category) == category.strip().lower(),
             Budget.is_deleted == False,
         )
-        .first()
+        .all()
     )
-    if not budget_row:
+    if not budget_rows:
         return "no_budget"
 
-    spent = calculate_spent_amount(
-        db, user_id, budget_row.category, budget_row.period, budget_row.start_date
-    )
-    projected_spent = spent + price if include_price else spent
-    limit = Decimal(str(budget_row.limit_amount))
+    severity = {"safe": 0, "warning": 1, "exceeded": 2}
+    strictest = "safe"
+    for budget_row in budget_rows:
+        spent = calculate_spent_amount(
+            db, user_id, budget_row.category, budget_row.period, budget_row.start_date
+        )
+        projected_spent = spent + price if include_price else spent
+        limit = Decimal(str(budget_row.limit_amount))
+        status_for_row = compute_budget_status(limit, projected_spent)
+        if severity.get(status_for_row, 0) > severity[strictest]:
+            strictest = status_for_row
 
-    return compute_budget_status(limit, projected_spent)
+    return strictest
 
 
 def _compute_pause_impact(monthly_amount: Decimal, user_id: int, db: Session) -> str:

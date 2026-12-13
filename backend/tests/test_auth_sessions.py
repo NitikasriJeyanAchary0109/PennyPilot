@@ -267,7 +267,12 @@ def test_google_callback_hands_over_only_a_single_use_refresh_token(client):
     assert "refresh_token=" in html
     assert "oauth?token=" not in html  # no access token in the URL
 
-    refresh = html.split('const refreshToken = "')[1].split('"')[0]
+    import re
+    from urllib.parse import unquote
+
+    match = re.search(r"refresh_token=([^&\"]+)", html)
+    assert match is not None
+    refresh = unquote(match.group(1))
     first = client.post("/api/auth/refresh", json={"refresh_token": refresh})
     assert first.status_code == 200
     # The URL value is now spent: a second redemption (an interceptor) is a replay.

@@ -44,7 +44,7 @@ For many college students, managing personal finances is intimidating, opaque, a
 
 **Penny Pilot bridges this gap through an empathetic, student-centric platform:**
 
-- **Automated Round-Up Engine**: Rounds a purchase with paise up to the next rupee (₹127.60 → ₹0.40 saved) and a whole-rupee purchase up to the next ₹10, and channels the difference into your oldest active savings goal.
+- **Automated Round-Up Engine**: Rounds a purchase with paise up to the next rupee (₹127.60 → ₹0.40 saved) and a whole-rupee purchase up to the next ₹10 — or, if the student picks their own rule in Settings, up to the next multiple of any ₹1–₹500 step — and channels the difference into your oldest active savings goal.
 - **Bank Statement Import & Spending Analysis**: Upload a bank statement CSV (HDFC/ICICI/SBI-style columns work as-is; see `docs/samples/bank_statement_sample.csv`). Categories are inferred from narrations, and Penny Pilot shows your typical month, where it goes, repeating charges, suggested budgets and what round-ups would have saved.
 - **Bank Sandbox**: No real bank is connected. "Simulate a payment" creates the next transaction a bank feed might deliver, modelled on your own imported history, and runs it through round-ups and budget alerts (labelled *Simulated*).
 - **Deterministic Progress Tracking**: Goals, balances, and savings forecasts are calculated securely by the backend engine, preventing confusing rounding discrepancies on client devices.
@@ -152,8 +152,8 @@ Ensure you have the following installed on your development machine:
 
 #### 1. Clone the Repository
 ```bash
-git clone https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack.git
-cd ConsumerLiterarcyTrack
+git clone https://github.com/NitikasriJeyanAchary0109/PennyPilot.git
+cd PennyPilot
 ```
 
 #### 2. Backend Setup (FastAPI)
@@ -299,7 +299,7 @@ python3 docs/evidence/ui/step2/scripts/generate_contrast_report.py
 ## 📂 Repository Structure
 
 ```
-ConsumerLiterarcyTrack/
+PennyPilot/
 ├── backend/
 │   ├── alembic/                # Database schema migrations
 │   ├── app/
@@ -341,8 +341,8 @@ ConsumerLiterarcyTrack/
 
 - **Documentation**: Explore comprehensive architecture and design specs in [`docs/ux/audit.md`](docs/ux/audit.md).
 - **Interactive API Docs**: Once the backend is running, visit `http://localhost:8000/docs` for interactive OpenAPI Swagger exploration.
-- **Reporting Bugs & Feature Requests**: Open an issue on our [GitHub Issues Tracker](https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack/issues).
-- **Discussions**: Join our community conversations on [GitHub Discussions](https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack/discussions).
+- **Reporting Bugs & Feature Requests**: Open an issue on our [GitHub Issues Tracker](https://github.com/NitikasriJeyanAchary0109/PennyPilot/issues).
+- **Discussions**: Join our community conversations on [GitHub Discussions](https://github.com/NitikasriJeyanAchary0109/PennyPilot/discussions).
 
 ---
 

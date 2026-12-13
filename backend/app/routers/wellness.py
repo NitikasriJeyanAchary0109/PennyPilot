@@ -159,7 +159,10 @@ def _report_for(db: Session, user_id: int, timeframe_days: int):
         .order_by(FinancialHealth.created_at.desc())
         .first()
     )
-    if recent:
+    if recent and recent.contributing_factors == {
+        "timeframe_days": timeframe_days,
+        "reasons": reasons,
+    }:
         return recent, score, reasons, suggestions_context
 
     report = FinancialHealth(
@@ -168,6 +171,10 @@ def _report_for(db: Session, user_id: int, timeframe_days: int):
         stress_score=score,
         ai_summary=_factual_summary(health_score, reasons),
         summary_source="factual",
+        contributing_factors={
+            "timeframe_days": timeframe_days,
+            "reasons": reasons,
+        },
         created_at=datetime.datetime.utcnow(),
     )
     db.add(report)

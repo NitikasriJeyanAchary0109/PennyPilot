@@ -220,6 +220,15 @@ export interface SpendingAnalysis {
   estimated_monthly_roundup: string | number;
 }
 
+export interface RoundupSetting {
+  step: number | null;
+  rule: string;
+  examples: { amount: string | number; roundup: string | number }[];
+  presets: number[];
+  min_step: number;
+  max_step: number;
+}
+
 export const apiService = {
   // Auth / profile
   completeOnboarding: async () => {
@@ -257,13 +266,17 @@ export const apiService = {
   // Transactions
   getTransactions: async (params?: {
     search?: string;
+    category?: string;
     limit?: number;
+    offset?: number;
     sinceDays?: number;
     hasRoundup?: boolean;
   }) => {
     const query: Record<string, any> = {};
     if (params?.search) query.search = params.search;
+    if (params?.category) query.category = params.category;
     if (params?.limit) query.limit = params.limit;
+    if (params?.offset) query.offset = params.offset;
     if (params?.hasRoundup) query.has_roundup = true;
     if (params?.sinceDays) {
       query.start_date = new Date(
@@ -351,12 +364,14 @@ export const apiService = {
   },
   updateGoal: async (
     goalId: number,
-    data: { goal_name?: string; target?: number; deadline?: string }
+    data: { goal_name?: string; target?: number; deadline?: string | null }
   ) => {
     const payload: any = {};
     if (data.goal_name !== undefined) payload.title = data.goal_name;
     if (data.target !== undefined) payload.target_amount = data.target;
-    if (data.deadline !== undefined) payload.target_date = data.deadline;
+    if (data.deadline !== undefined) {
+      payload.target_date = data.deadline ? new Date(data.deadline).toISOString() : null;
+    }
     const response = await api.put(`/goals/${goalId}`, payload);
     return mapGoal(response.data);
   },
@@ -421,8 +436,26 @@ export const apiService = {
       currency: string;
     };
   },
+  // The student's rounding rule. `step` null = the default smart rule.
+  getRoundupSetting: async () => {
+    const response = await api.get("/roundups/setting");
+    return response.data as RoundupSetting;
+  },
+  previewRoundupSetting: async (step: number | null) => {
+    const response = await api.get("/roundups/setting/preview", {
+      params: step === null ? undefined : { step },
+    });
+    return response.data as RoundupSetting;
+  },
+  updateRoundupSetting: async (step: number | null) => {
+    const response = await api.put("/roundups/setting", { step });
+    return response.data as RoundupSetting;
+  },
   manualSave: async (data: { amount: number; goal_id?: number }) => {
-    const response = await api.post("/savings/manual", data);
+    const response = await api.post("/savings/manual", {
+      ...data,
+      source: "manual",
+    });
     return response.data;
   },
   getSavingsTrend: async (weeks = 4) => {

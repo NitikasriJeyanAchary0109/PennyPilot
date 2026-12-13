@@ -31,7 +31,11 @@ def _round_up_to_step(value: Decimal, step: Decimal) -> Decimal:
     return steps * step
 
 
-def spending_profile(transactions: list, today: Optional[datetime.date] = None) -> dict:
+def spending_profile(
+    transactions: list,
+    today: Optional[datetime.date] = None,
+    roundup_step: Optional[int] = None,
+) -> dict:
     """
     Summarise a student's past transactions.
 
@@ -46,6 +50,9 @@ def spending_profile(transactions: list, today: Optional[datetime.date] = None) 
     `today` (optional): the month still in progress is left out of the profile when
     at least two other months have data. A month that has only just started would
     otherwise drag every monthly average down. `current_month_excluded` says so.
+
+    `roundup_step` (optional): the student's own rounding step, so the estimated
+    monthly round-up uses the rule they actually have.
     """
     rows = list(transactions)
     current_month_excluded = False
@@ -130,7 +137,9 @@ def spending_profile(transactions: list, today: Optional[datetime.date] = None) 
     # --- behaviour -----------------------------------------------------------
     weekend_spend = sum((r["amount"] for r in debits if r["date"].weekday() >= 5), zero)
     largest = max(debits, key=lambda r: r["amount"]) if debits else None
-    potential = sum((calculate_roundup(r["amount"]) for r in debits), zero)
+    potential = sum(
+        (calculate_roundup(r["amount"], roundup_step) for r in debits), zero
+    )
 
     first = min(r["date"] for r in rows)
     last = max(r["date"] for r in rows)

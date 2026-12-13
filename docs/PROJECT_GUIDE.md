@@ -61,7 +61,7 @@ from the bank, modelled on their own history and clearly labelled *Simulated*.
 | Tokens | **JWT (python-jose, HS256)** + **opaque refresh tokens** (SHA-256 hashed in DB) | Login sessions | Short-lived access (15 min) limits theft damage; rotating refresh keeps users signed in; server-side sessions allow real logout |
 | Google sign-in | **Authlib** + Google ID-token verification | Optional login | Identity is verified with Google, never trusted from the client |
 | AI | **Ollama running Llama 3** (local) via `httpx` | Coach, advisor, narrations | Private (data stays on your machine/server), free, no cloud API key |
-| Testing | **pytest** (+ hypothesis property tests), **Jest (jest-expo)** | 280 backend + 69 frontend tests | Rules like "round-up never negative" are proven for thousands of generated inputs |
+| Testing | **pytest** (+ hypothesis property tests), **Jest (jest-expo)** | 419 backend + 159 frontend tests | Rules like "round-up never negative" are proven for thousands of generated inputs |
 | Quality gates | **ruff, black, mypy**, GitHub Actions CI | Lint, format, types, tests, Postgres schema check, Docker build | Regressions caught before merge |
 | Packaging | **Docker + docker-compose**, Caddy reverse proxy | Production stack: API + Postgres + Ollama + HTTPS | One command to run it all; migrations run on start |
 
@@ -168,7 +168,7 @@ same backend function **`record_transaction`** in `transactions.py`:
 2. Insert `transactions` row + `audit_logs` entry.
 3. **Is a round-up allowed?** debit only, `apply_roundup` true, and `ledger.pick_roundup_goal` finds the oldest
    *active, non-deleted* goal.
-4. **`rule_engine.calculate_roundup`**: has paise → up to next rupee; whole rupees → up to next multiple of ₹10
+4. **`rule_engine.calculate_roundup`**: has paise → up to next rupee; whole rupees → up to next multiple of ₹10. If the student set their own step (`users.roundup_step`, ₹1–₹500, `PUT /roundups/setting`), every purchase goes up to the next multiple of that step instead, and an amount already on a multiple saves nothing
    (₹145 → ₹5; ₹150 → ₹10).
 5. **Safety check**: `ledger.estimate_checking_balance` = income − spend − saved (only if the student recorded
    income; otherwise "unknown" and the check is skipped). Below ₹20 → round-up paused with a reason.
@@ -272,6 +272,7 @@ Relationships: `users` 1─* everything; `savings.goal_id → goals`; `savings.t
 | **Zero-Arithmetic rule** | Only deterministic code makes numbers; AI phrases, UI displays | `services/rule_engine.py`, `utils/prompts.py`, `tests/test_zero_arithmetic_contract.py` |
 | **Decimal money** | Exact decimal arithmetic, 2 dp | `Numeric(12,2)` in `models.py`; `Decimal` everywhere in services |
 | **Round-up (two-tier)** | paise → next rupee; whole → next ₹10 | `rule_engine.calculate_roundup` |
+| **Round-up (own step)** | next multiple of the student's step (₹1–₹500); already a multiple → ₹0 | `rule_engine.calculate_roundup(amount, step)` |
 | **Ledger** | Balances change only via recorded entries | `savings` table + `goals.current_amount` kept in sync by `ledger.py`, `savings.py`, `goals.withdraw_from_goal` |
 | **Soft delete** | Hide, don't erase (audit, reversal) | `is_deleted` on goals/transactions/budgets |
 | **Ownership scoping** | Every query filters by the caller's `user_id`; others get 404 | all routers |
@@ -390,6 +391,6 @@ frontend/src/__tests__/      Jest
 - The Docker stack has known gaps: `docker-compose.yml` hard-codes the Postgres password and Google placeholders (Google sign-in cannot work in Docker as shipped), the Caddyfile still has a placeholder domain, no frontend is served, Ollama is unpinned with no healthcheck, and the model must be pulled by hand. Trusting proxy headers is only safe because the backend port is not published.
 - PostgreSQL is covered: CI runs the whole test suite on it as well as on SQLite, and checks that the migrations build exactly the model schema.
 - Only the web build was exercised end to end. Native iOS/Android and several screens were not visually checked, and README screenshots are out of date.
-- `SubscriptionNegotiatorScreen.tsx` (643 lines) is still one big file, and several screens (Insights, Budgets, Negotiator, Withdrawal, parts of onboarding) have no screen-level tests.
+- `SubscriptionNegotiatorScreen.tsx` (643 lines) is still one big file. There is no browser-level end-to-end test: user journeys are tested through the HTTP API instead.
 
 The ranked follow-up list and the finding-by-finding status are in [`AUDIT_CURRENT.md`](AUDIT_CURRENT.md) and [`FINAL_REPORT.md`](FINAL_REPORT.md).

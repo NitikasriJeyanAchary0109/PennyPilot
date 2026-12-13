@@ -103,6 +103,9 @@ def client(db):
     def override_get_db():
         yield db
 
+    # Start from the real dependencies: an override left behind by another module
+    # (e.g. "every request is user 1") would silently switch authentication off.
+    app.dependency_overrides.clear()
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client

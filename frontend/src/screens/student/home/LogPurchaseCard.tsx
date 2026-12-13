@@ -10,13 +10,10 @@ import { triggerHaptic } from "../../../utils/haptics";
 export type LoggedPurchase = Awaited<ReturnType<typeof apiService.createTransaction>>;
 
 interface Props {
-  /** Categories the student has budgeted, offered next to the defaults. */
   budgetCategories: string[];
-  /** Called with the server's answer after a purchase was recorded. */
   onLogged: (response: LoggedPurchase) => Promise<void> | void;
 }
 
-/** Record a purchase; the backend computes the round-up. */
 export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
   const [desc, setDesc] = useState("");
   const [amount, setAmount] = useState("");
@@ -25,12 +22,17 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [logLoading, setLogLoading] = useState(false);
 
-  // Quick-pick categories: the defaults plus any the student has budgeted.
   const categories = Array.from(new Set([...DEFAULT_CATEGORIES, ...budgetCategories]));
 
   const handleLog = async () => {
     if (!desc.trim()) {
       Alert.alert("Missing description", "Please enter a store or item name.");
+      return;
+    }
+
+    const chosenCategory = (isCustomCategory ? customCategory : category).trim();
+    if (!chosenCategory) {
+      Alert.alert("Missing category", "Please select or enter a category.");
       return;
     }
 
@@ -45,7 +47,7 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
       const response = await apiService.createTransaction({
         description: desc.trim(),
         amount: numericAmount,
-        category: category,
+        category: chosenCategory,
         merchant: desc.trim(),
         type: "debit",
       });
@@ -53,9 +55,13 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
       triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
       await onLogged(response);
 
-      // Reset input form
       setDesc("");
       setAmount("");
+      if (isCustomCategory) {
+        setCustomCategory("");
+        setIsCustomCategory(false);
+        setCategory("Food");
+      }
     } catch (e: any) {
       Alert.alert("Couldn't log purchase", getErrorMessage(e, "Failed to log the purchase."));
     } finally {
@@ -64,17 +70,16 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
   };
 
   return (
-    <Card variant="default" padding="lg" className="mb-4 shadow-card">
-      <View className="mb-3.5">
-        <Text className="text-base font-bold text-text-primary font-sans">
+    <Card variant="default" padding="md" className="mb-3.5">
+      <View className="mb-3">
+        <Text className="text-[20px] font-londrina text-primary">
           Log a purchase
         </Text>
-        <Text className="text-xs text-text-muted mt-0.5">
-          Record something you spent and Penny Pilot rounds it up toward your goal
+        <Text className="text-[13px] font-londrina-light text-text-muted mt-0.5">
+          See the round-up and watch your goal grow automatically.
         </Text>
       </View>
 
-      {/* Store / Item input */}
       <Input
         label="Store / Item"
         placeholder="e.g. Campus Coffee, Bookstore, Canteen"
@@ -84,23 +89,20 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
         required
       />
 
-      {/* Amount input strictly in INR */}
       <Input
         label="Amount (₹)"
         placeholder="e.g. 185.00"
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
+        leftIcon={<Text className="font-londrina text-base text-primary">₹</Text>}
         required
-                />
+      />
 
-      {/* Dynamic Category Chips */}
-      <View className="mb-4">
-        <View className="mb-2">
-          <Text className="text-xs font-semibold text-text-primary tracking-wide">
-            Category
-          </Text>
-        </View>
+      <View className="mb-3.5">
+        <Text className="text-[15px] font-londrina-light text-text-secondary mb-2">
+          Category
+        </Text>
 
         <View className="flex-row flex-wrap gap-2">
           {categories.map((cat) => {
@@ -123,22 +125,20 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
             onPress={() => {
               triggerHaptic();
               setIsCustomCategory(true);
-              if (customCategory.trim()) {
-                setCategory(customCategory.trim());
-              }
+              setCategory(customCategory.trim());
             }}
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel="Add custom category"
-            className={`py-1.5 px-3 rounded-xl border flex-row items-center ${
+            className={`py-1.5 px-3 rounded-full border-[1.5px] flex-row items-center ${
               isCustomCategory
                 ? "bg-primary border-primary"
-                : "bg-surface-cream border-border"
+                : "bg-sage-tint border-primary"
             }`}
           >
             <Text
-              className={`text-xs font-sans ${
-                isCustomCategory ? "text-white font-bold" : "text-text font-medium"
+              className={`text-xs font-londrina ${
+                isCustomCategory ? "text-white" : "text-primary"
               }`}
             >
               + Custom
@@ -147,27 +147,26 @@ export const LogPurchaseCard = ({ budgetCategories, onLogged }: Props) => {
         </View>
 
         {isCustomCategory && (
-          <View className="mt-2.5 bg-surface-cream rounded-xl border border-primary/40 px-3.5 py-1">
+          <View className="mt-2.5 bg-sage-tint rounded-[14px] border-[1.5px] border-primary px-3.5 py-1">
             <TextInput
               placeholder="Type custom category (e.g. Gym, Books, Gaming)"
-              placeholderTextColor="#707773"
+              placeholderTextColor="#6b726c"
               value={customCategory}
               onChangeText={(text) => {
                 setCustomCategory(text);
-                setCategory(text.trim() || "Custom");
+                setCategory(text.trim());
               }}
-              className="font-sans text-xs text-text py-2"
+              className="font-londrina text-sm text-primary py-2"
               autoFocus
             />
           </View>
         )}
-
       </View>
 
-      {/* Primary CTA */}
       <Button
         title="Log purchase & round up →"
         variant="primary"
+        size="lg"
         onPress={handleLog}
         loading={logLoading}
       />

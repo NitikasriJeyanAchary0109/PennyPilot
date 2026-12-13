@@ -46,6 +46,9 @@ class User(Base):
         nullable=False,
     )
 
+    # Fixed round-up step in whole rupees (1-500); NULL = the default smart rule.
+    roundup_step = Column(Integer, nullable=True)
+
     created_at = Column(
         DateTime,
         default=datetime.datetime.utcnow,
@@ -58,6 +61,10 @@ class User(Base):
         onupdate=datetime.datetime.utcnow,
         nullable=False,
     )
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
 
     # Relationships
 

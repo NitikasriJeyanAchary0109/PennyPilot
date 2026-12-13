@@ -20,6 +20,14 @@ export interface ButtonProps extends TouchableOpacityProps {
   className?: string;
 }
 
+const STITCH_BTN_SHADOW = {
+  shadowColor: "#000000",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.22,
+  shadowRadius: 2,
+  elevation: 3,
+};
+
 export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
@@ -38,54 +46,50 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const isDisabled = disabled || loading;
 
-  // Base styling ensuring 44pt minimum touch target per WCAG guidelines
-  let containerStyles = "flex-row items-center justify-center rounded-pill ";
-  let textStyles = "font-sans font-semibold text-center ";
+  let containerStyles = "flex-row items-center justify-center rounded-[18px] ";
+  let textStyles = "font-londrina text-center tracking-wide ";
 
-  // Sizing
   if (size === "sm") {
-    containerStyles += "min-h-[40px] py-2 px-4 ";
-    textStyles += "text-xs ";
+    containerStyles += "min-h-[42px] py-2 px-4 ";
+    textStyles += "text-[15px] ";
   } else if (size === "lg") {
-    containerStyles += "min-h-[52px] py-3.5 px-6 ";
-    textStyles += "text-base ";
+    containerStyles += "min-h-[54px] py-3 px-5 ";
+    textStyles += "text-[20px] ";
   } else {
-    // Default md
-    containerStyles += "min-h-[48px] py-3 px-5 ";
-    textStyles += "text-sm ";
+    containerStyles += "min-h-[50px] py-2.5 px-5 ";
+    textStyles += "text-[18px] ";
   }
 
-  // Width
   if (fullWidth) {
     containerStyles += "w-full ";
   }
 
-  // Variant styles
+  const useShadow = variant === "primary" || variant === "secondary" || variant === "nudge" || variant === "danger";
+
   if (variant === "primary") {
     containerStyles += isDisabled
       ? "bg-primary/50 "
-      : "bg-primary active:bg-primary-pressed shadow-button ";
+      : "bg-primary active:bg-primary-pressed ";
     textStyles += "text-white ";
   } else if (variant === "secondary") {
     containerStyles += isDisabled
-      ? "bg-surface border border-border/50 opacity-60 "
-      : "bg-surface border border-border active:bg-surface-cream ";
-    textStyles += "text-text ";
+      ? "bg-surface border-[1.5px] border-primary/40 opacity-60 "
+      : "bg-surface border-[1.5px] border-primary active:bg-sage-tint ";
+    textStyles += "text-primary ";
   } else if (variant === "nudge") {
     containerStyles += isDisabled
-      ? "bg-nudge-peach/50 border border-nudge-border/50 "
-      : "bg-nudge-peach border border-nudge-border active:opacity-90 ";
-    textStyles += "text-nudge-text font-bold ";
+      ? "bg-sage-light/60 border-[1.5px] border-primary/40 "
+      : "bg-sage-light border-[1.5px] border-primary active:opacity-90 ";
+    textStyles += "text-primary ";
   } else if (variant === "danger") {
     containerStyles += isDisabled
       ? "bg-danger/50 "
-      : "bg-danger active:opacity-90 shadow-button ";
+      : "bg-danger active:opacity-90 ";
     textStyles += "text-white ";
   } else {
-    // ghost
     containerStyles += isDisabled
       ? "bg-transparent opacity-50 "
-      : "bg-transparent active:bg-primary-tint ";
+      : "bg-transparent active:bg-sage-tint ";
     textStyles += "text-primary ";
   }
 
@@ -93,9 +97,9 @@ export const Button: React.FC<ButtonProps> = ({
     <TouchableOpacity
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.8}
+      activeOpacity={0.82}
       className={`${containerStyles} ${className}`}
-      style={style}
+      style={[useShadow && !isDisabled ? STITCH_BTN_SHADOW : null, style]}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       accessibilityLabel={accessibilityLabel || title}
@@ -110,7 +114,9 @@ export const Button: React.FC<ButtonProps> = ({
       ) : (
         <View className="flex-row items-center justify-center">
           {leftIcon && <View className="mr-2">{leftIcon}</View>}
-          <Text className={textStyles}>{title}</Text>
+          <Text className={textStyles} numberOfLines={1}>
+            {title}
+          </Text>
           {rightIcon && <View className="ml-2">{rightIcon}</View>}
         </View>
       )}

@@ -1,6 +1,9 @@
 import datetime
+import html
+import json
 import secrets
 from typing import Optional, Tuple
+from urllib.parse import urlparse
 
 from app.config import settings
 from app.database import get_db
@@ -511,23 +514,53 @@ def reset_password(
 # ==========================================
 # GOOGLE OAUTH 2.0 ENDPOINTS
 # ==========================================
+def _is_allowed_oauth_redirect(uri: Optional[str]) -> bool:
+    """Allow mobile deep links, Expo dev links (non-prod), and configured web origins."""
+    if not uri or len(uri) > 512:
+        return False
+    parsed = urlparse(uri)
+    if parsed.scheme == "pennypilot" and parsed.netloc == "oauth":
+        return True
+    if settings.ENVIRONMENT.lower() != "production":
+        if parsed.scheme == "exp":
+            return True
+        if parsed.scheme in ("http", "https") and parsed.hostname in (
+            "localhost",
+            "127.0.0.1",
+        ):
+            return True
+    allowed = [
+        o.strip().rstrip("/")
+        for o in (settings.ALLOWED_ORIGINS or "").split(",")
+        if o.strip() and o.strip() != "*"
+    ]
+    origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    return origin in allowed
+
+
 @router.get("/google/login")
-async def google_login(request: Request):
+async def google_login(request: Request, redirect_uri: Optional[str] = None):
     """Redirects the client to Google's OAuth 2.0 consent screen."""
+    if redirect_uri and _is_allowed_oauth_redirect(redirect_uri):
+        request.session["oauth_redirect_uri"] = redirect_uri
+
     # Build redirect URI pointing to the callback endpoint
-    redirect_uri = request.url_for("google_callback")
+    callback_uri = request.url_for("google_callback")
     # For HTTPS cloud deployments or proxies, adapt the redirect scheme if needed
     if "https" in str(request.base_url) or settings.ENVIRONMENT == "production":
-        redirect_uri = redirect_uri.replace(scheme="https")
-    return await oauth.google.authorize_redirect(request, redirect_uri)
+        callback_uri = callback_uri.replace(scheme="https")
+    return await oauth.google.authorize_redirect(request, callback_uri)
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
     """Handles Google callback, fetches user information, and registers/logs in."""
+    host = _client_host(request)
+    _enforce(google_limiter, host, "Too many failed attempts. Try again later.")
     try:
         token = await oauth.google.authorize_access_token(request)
     except Exception as e:
+        google_limiter.record_failure(host)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Google authentication failed: {str(e)}",
@@ -545,6 +578,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         user_info.get("name")
         or f"{user_info.get('given_name', '')} {user_info.get('family_name', '')}".strip()
     )
+    oauth_id = user_info.get("sub")
 
     if not email:
         raise HTTPException(
@@ -562,38 +596,52 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     if not user:
         # Create a new student user
         user = User(
-            full_name=full_name,
+            full_name=full_name or email.split("@")[0],
             email=email.strip().lower(),
             password_hash=None,  # No password for OAuth users
             role="student",  # Default signup role
+            oauth_provider="google",
+            oauth_id=oauth_id,
             created_at=datetime.datetime.utcnow(),
             updated_at=datetime.datetime.utcnow(),
         )
         db.add(user)
         db.commit()
         db.refresh(user)
+    elif not user.oauth_provider and oauth_id:
+        user.oauth_provider = "google"
+        user.oauth_id = oauth_id
+        user.updated_at = datetime.datetime.utcnow()
+        db.commit()
+        db.refresh(user)
 
     _access_token, refresh_token = issue_session(db, user, request)
+    app_redirect_base = request.session.pop("oauth_redirect_uri", None)
+    if not _is_allowed_oauth_redirect(app_redirect_base):
+        app_redirect_base = "pennypilot://oauth"
+    separator = "&" if "?" in app_redirect_base else "?"
+    onboarding_flag = str(user.has_completed_onboarding).lower()
+    target_url = (
+        f"{app_redirect_base}{separator}refresh_token={refresh_token}"
+        f"&role={user.role}&has_completed_onboarding={onboarding_flag}"
+    )
+    js_url = json.dumps(target_url)
+    href_url = html.escape(target_url, quote=True)
 
-    # HTML Redirection payload to automatically route back into the mobile app's deep linking
+    # HTML Redirection payload to automatically route back into the app
     html_content = f"""
     <html>
       <head>
         <title>Authentication Successful</title>
         <script>
-          const refreshToken = "{refresh_token}";
-          const role = "{user.role}";
-          // Deep link redirect
-          const onboardingComplete = "{str(user.has_completed_onboarding).lower()}";
-          const url = "pennypilot://oauth?refresh_token=" + refreshToken + "&role=" + role + "&has_completed_onboarding=" + onboardingComplete;
-          window.location.href = url;
+          window.location.href = {js_url};
         </script>
       </head>
       <body style="background-color: #0F172A; color: #F8FAFC; font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;">
         <div style="text-align: center; padding: 30px; border: 1px solid #334155; border-radius: 20px; background-color: #1E293B; max-width: 400px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);">
           <h2 style="color: #10B981; margin-bottom: 10px;">Login Successful!</h2>
           <p style="font-size: 14px; margin-bottom: 20px;">We've authenticated your Google account. Redirecting you back to Penny Pilot...</p>
-          <p style="font-size: 11px; color: #94A3B8;">If you are not redirected automatically, <a href="pennypilot://oauth?refresh_token={refresh_token}&role={user.role}&has_completed_onboarding={str(user.has_completed_onboarding).lower()}" style="color: #6366F1; font-weight: bold; text-decoration: none;">click here to resume</a>.</p>
+          <p style="font-size: 11px; color: #94A3B8;">If you are not redirected automatically, <a href="{href_url}" style="color: #6366F1; font-weight: bold; text-decoration: none;">click here to resume</a>.</p>
         </div>
       </body>
     </html>

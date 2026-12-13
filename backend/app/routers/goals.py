@@ -190,7 +190,11 @@ def update_goal(
             detail="target_amount must be greater than 0.",
         )
 
-    if goal_update.target_date and goal_update.target_date <= datetime.utcnow():
+    if (
+        goal_update.target_date is not None
+        and goal_update.target_date != goal.target_date
+        and goal_update.target_date <= datetime.utcnow()
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="target_date must be in the future.",
@@ -417,7 +421,7 @@ async def get_goal_forecast(
     forecast_date = goal_forecast(target, current, velocity)
 
     # 3. Call AI narration
-    from app.services.ai_engine import AIEngineError, call_llama
+    from app.services.ai_engine import AIEngineError, call_llama, user_facing_error
     from app.services.rule_engine import (
         calculate_accelerated_savings_options,
         format_accelerated_options,
@@ -449,7 +453,7 @@ async def get_goal_forecast(
     except AIEngineError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Dream Engine AI is offline. Try again in a moment.",
+            detail=user_facing_error(exc, "Dream Engine"),
         ) from exc
 
     # 4. Save to ChatHistory

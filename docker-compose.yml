@@ -22,31 +22,34 @@ services:
     container_name: fastapi_backend
     restart: always
     environment:
-      - DATABASE_URL=postgresql://postgres:password123@db:5432/sparechange
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password123}@db:5432/${POSTGRES_DB:-sparechange}
       - OLLAMA_URL=http://ollama:11434/api/generate
-      - OLLAMA_MODEL=llama3
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3}
       # Required: set a unique random value (>= 32 chars) in .env — the API refuses
       # to start in production with the placeholder.
       - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env}
-      - GOOGLE_CLIENT_ID=your_google_client_id_placeholder
-      - GOOGLE_CLIENT_SECRET=your_google_client_secret_placeholder
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:8081,http://localhost:3000}
       - ENVIRONMENT=production
     depends_on:
       db:
         condition: service_healthy
+      ollama:
+        condition: service_started
 
   db:
     image: postgres:15-alpine
     container_name: sparechange_db
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password123
-      POSTGRES_DB: sparechange
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password123}
+      POSTGRES_DB: ${POSTGRES_DB:-sparechange}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d sparechange"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-sparechange}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -57,6 +60,11 @@ services:
     restart: always
     volumes:
       - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
 
 volumes:
   postgres_data:

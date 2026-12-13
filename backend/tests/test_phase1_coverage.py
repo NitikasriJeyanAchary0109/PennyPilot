@@ -70,9 +70,10 @@ def test_csv_parser_row_errors():
         b"100.00,Food,No Date,\n"
     )
     result = parse_transactions_csv(csv_content)
-    assert result["failed"] == 6
-    assert len(result["imported"]) == 1  # "No Date" defaults to utcnow
-    assert len(result["errors"]) >= 6
+    # Blank category cells now fall back to categorize(description), so 5 rows fail and 2 import.
+    assert result["failed"] == 5
+    assert len(result["imported"]) == 2
+    assert len(result["errors"]) >= 5
 
 
 # ==============================================================================

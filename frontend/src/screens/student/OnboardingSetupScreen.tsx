@@ -4,15 +4,14 @@ import { Alert } from "../../utils/dialogs";
 import { ArrowRight } from "lucide-react-native";
 import { useAuth } from "../../hooks/useAuth";
 import { getErrorMessage } from "../../services/api";
-import { ScreenContainer } from "../../components/ui/ScreenContainer";
-import { Button } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
 import {
-  PennyPilotLogoIcon,
-  SavingsJarIllustration,
-} from "../../components/ui/SvgPlaceholders";
+  ScreenContainer,
+  OnboardingProgressBar,
+  Button,
+  Card,
+  Header,
+} from "../../components/ui";
 
-// What actually happens in the app, in order — no promises it doesn't keep.
 const STEPS = [
   { title: "Set a goal", body: "A laptop, a trip, an emergency fund." },
   { title: "Log or import spending", body: "Add purchases, or a bank statement CSV." },
@@ -31,49 +30,46 @@ export default function OnboardingSetupScreen({ navigation }: { navigation: any 
   };
 
   return (
-    <ScreenContainer maxWidth={440} contentContainerClassName="py-6">
-      {/* Brand Header (same as sign-in) */}
-      <View className="flex-row items-center">
-        <PennyPilotLogoIcon size={32} />
-        <View className="ml-2.5">
-          <Text className="text-xl font-bold text-primary font-sans tracking-tight">
-            Penny Pilot
+    <ScreenContainer maxWidth={390} contentContainerClassName="py-3">
+      <OnboardingProgressBar progress={45} />
+
+      <Header
+        title="Welcome aboard"
+        subtitle="Spare change from everyday spending, saved toward something you want."
+        showLogo
+        logoSize={72}
+        showNotification={false}
+        className="mb-2"
+      />
+
+      {/* How round-ups work card */}
+      <Card variant="default" padding="md" className="mb-4">
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-[18px] font-londrina text-primary">
+            How it works
           </Text>
-          <Text className="text-xs text-text-muted font-sans font-medium">
-            Small steps. Bigger tomorrow.
-          </Text>
+          <View className="px-2.5 py-0.5 rounded-full bg-sage-light border border-primary">
+            <Text className="text-xs font-londrina text-primary">3 simple steps</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Welcome */}
-      <View className="items-center mt-4">
-        <SavingsJarIllustration width={170} height={150} />
-        <Text className="font-sans font-bold text-2xl text-text-primary text-center tracking-tight mt-2">
-          Welcome aboard
-        </Text>
-        <Text className="mt-1.5 text-center font-sans text-sm text-text-secondary leading-relaxed max-w-[300px]">
-          Spare change from everyday spending, saved toward something you want.
-        </Text>
-      </View>
-
-      {/* How it works */}
-      <Card variant="default" padding="md" className="shadow-card mt-5 mb-6">
-        <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-3">
-          How it works
-        </Text>
         {STEPS.map((step, index) => (
           <View
             key={step.title}
-            className={`flex-row items-start ${index < STEPS.length - 1 ? "mb-3" : ""}`}
+            className={`flex-row items-start ${
+              index < STEPS.length - 1 ? "mb-3 pb-3 border-b border-border-light" : ""
+            }`}
           >
-            <View className="w-7 h-7 rounded-full bg-primary-tint items-center justify-center mr-3">
-              <Text className="text-xs font-bold text-primary font-sans">{index + 1}</Text>
+            <View className="w-8 h-8 rounded-full bg-sage-light border border-primary items-center justify-center mr-3">
+              <Text className="text-sm font-londrina text-primary">{index + 1}</Text>
             </View>
             <View className="flex-1">
-              <Text className="text-sm font-semibold text-text-primary font-sans">
+              <Text className="text-[16px] font-londrina text-primary">
                 {step.title}
               </Text>
-              <Text className="text-xs text-text-secondary font-sans mt-0.5">{step.body}</Text>
+              <Text className="text-[13px] text-text-muted font-londrina-light mt-0.5">
+                {step.body}
+              </Text>
             </View>
           </View>
         ))}
@@ -100,11 +96,11 @@ export default function OnboardingSetupScreen({ navigation }: { navigation: any 
           onPress={handleSkip}
           activeOpacity={0.7}
           hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-          className="items-center justify-center min-h-[44px] mt-1"
+          className="items-center justify-center min-h-[44px]"
           accessibilityRole="button"
           accessibilityLabel="Skip for now"
         >
-          <Text className="font-sans font-medium text-xs text-text-secondary">
+          <Text className="font-londrina text-sm text-text-secondary underline">
             Skip for now and explore the app
           </Text>
         </TouchableOpacity>

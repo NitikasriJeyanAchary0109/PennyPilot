@@ -1,10 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
+import React, { useState, useCallback, useRef } from "react";
+import { View, Text, TouchableOpacity } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Alert } from "../../utils/dialogs";
 import {
   Sparkles,
@@ -32,7 +28,6 @@ const CHART_W = 400;
 const CHART_H = 140;
 const CHART_PAD = 12;
 
-// Wording for a 0-100 wellness score (the score itself comes from the backend).
 const describeHealth = (score: number): string => {
   if (score >= 80) return "Looking healthy.";
   if (score >= 50) return "Some room to improve.";
@@ -60,12 +55,13 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  // The scores are already on screen; ask the model for a friendlier summary in
-  // the background and swap it in if it arrives (it can take a while locally).
+  const shownReportId = useRef<number | null>(null);
+
   const narrate = useCallback(async (reportId: number) => {
     setNarrating(true);
     try {
       const report = await apiService.narrateWellness(reportId, 30);
+      if (reportId !== shownReportId.current) return;
       if (report.summary_source === "ai") {
         setStressSummary(report.ai_summary || null);
         setSummarySource("ai");
@@ -73,7 +69,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     } catch (e: any) {
       console.warn("Wellness narration unavailable:", e?.message);
     } finally {
-      setNarrating(false);
+      if (reportId === shownReportId.current) setNarrating(false);
     }
   }, []);
 
@@ -91,6 +87,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
 
     if (wellness.status === "fulfilled") {
       const res = wellness.value;
+      shownReportId.current = res.report_id;
       setHealthScore(Number(res.health_score));
       setStressScore(Number(res.stress_score));
       setStressSummary(res.ai_summary || null);
@@ -98,6 +95,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
       setError(null);
       if (res.summary_source !== "ai") narrate(res.report_id);
     } else {
+      shownReportId.current = null;
       setHealthScore(null);
       setStressScore(null);
       setStressSummary(null);
@@ -118,9 +116,11 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     setLoading(false);
   }, [narrate]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -133,6 +133,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     setLoading(true);
     try {
       const response = await apiService.getStressMeter(30);
+      shownReportId.current = response.report_id;
       setHealthScore(Number(response.health_score));
       setStressScore(Number(response.stress_score));
       setStressSummary(response.ai_summary || null);
@@ -150,7 +151,6 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  // Chart geometry: backend supplies the weekly amounts; this only maps them to pixels.
   const chartPoints = (trend || []).map((w, i, arr) => {
     const maxSaved = Math.max(...arr.map((x) => x.saved), 1);
     const x = arr.length > 1 ? (i / (arr.length - 1)) * CHART_W : CHART_W / 2;
@@ -176,45 +176,44 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
     <ScreenContainer
       refreshing={refreshing}
       onRefresh={handleRefresh}
-      className="pt-2 pb-8"
+      className="pt-2"
     >
-      {/* Brand Header */}
       <Header
-        title="Insights & Health"
+        title="Insights"
         subtitle={
           userName
             ? `Hi ${userName}, your financial health overview`
             : "Your financial health overview"
         }
         showLogo
+        logoSize={64}
         showNotification={false}
-        className="px-0 mb-4"
+        className="mb-2"
       />
 
       {loading && healthScore === null && !error ? (
-        <View className="space-y-4 py-2">
-          <Skeleton width="100%" height={160} className="rounded-card mb-4" />
-          <Skeleton width="100%" height={180} className="rounded-card mb-4" />
-          <Skeleton width="100%" height={120} className="rounded-card" />
+        <View className="gap-3.5 py-2">
+          <Skeleton width="100%" height={150} className="rounded-[18px]" />
+          <Skeleton width="100%" height={180} className="rounded-[18px]" />
+          <Skeleton width="100%" height={110} className="rounded-[18px]" />
         </View>
       ) : (
-        <View className="space-y-4">
+        <View className="gap-3.5">
           {error && (
-            <Card variant="peach" padding="md" className="mb-4">
-              <Text className="text-xs text-text-secondary font-sans mb-2">{error}</Text>
+            <Card variant="sage" padding="md">
+              <Text className="text-xs text-primary font-londrina mb-1.5">{error}</Text>
               <TouchableOpacity
                 onPress={loadData}
                 accessibilityRole="button"
                 accessibilityLabel="Retry loading wellness score"
               >
-                <Text className="text-xs font-bold text-primary font-sans">Try again</Text>
+                <Text className="text-xs font-londrina text-primary underline">Try again</Text>
               </TouchableOpacity>
             </Card>
           )}
 
-          {/* Dual Gauges Bento Grid */}
-          <View className="flex-row gap-3 mb-4">
-            {/* Wellness Score Card */}
+          {/* Dual Gauges Bento Grid (October Summary palette) */}
+          <View className="flex-row gap-3">
             <TouchableOpacity
               onPress={handleRunScanner}
               activeOpacity={0.8}
@@ -222,10 +221,10 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
               accessibilityRole="button"
               accessibilityLabel={`Wellness Score: ${healthScore ?? "unavailable"}`}
             >
-              <Card variant="default" padding="md" className="shadow-card h-full justify-between">
-                <View className="flex-row items-center justify-between w-full mb-2">
+              <Card variant="default" padding="md" className="h-full justify-between">
+                <View className="flex-row items-center justify-between w-full mb-1.5">
                   <Text
-                    className="text-[11px] font-bold text-text-secondary uppercase tracking-wider font-sans flex-1 mr-1"
+                    className="text-sm font-londrina text-primary flex-1 mr-1"
                     numberOfLines={1}
                   >
                     Wellness
@@ -233,13 +232,12 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                   <HeartPulse size={15} color="#144a32" />
                 </View>
 
-                {/* Clean Arch Gauge SVG */}
                 <View className="w-full items-center justify-center my-1 relative">
                   <Svg width={110} height={58} viewBox="0 0 100 52">
                     <Path
                       d="M 12 46 A 38 38 0 0 1 88 46"
                       fill="none"
-                      stroke="#e8e4d9"
+                      stroke="#d8e3da"
                       strokeWidth="7"
                       strokeLinecap="round"
                     />
@@ -254,19 +252,18 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                     />
                   </Svg>
                   <View className="absolute bottom-0 items-center justify-center">
-                    <Text className="text-xl font-bold text-primary font-sans">
+                    <Text className="text-[22px] font-londrina text-primary">
                       {healthScore ?? "--"}
                     </Text>
                   </View>
                 </View>
 
-                <Text className="text-[11px] text-text-muted text-center font-sans mt-2 leading-4">
+                <Text className="text-xs text-text-muted text-center font-londrina-light mt-1.5">
                   {healthScore === null ? "Not available right now." : describeHealth(healthScore)}
                 </Text>
               </Card>
             </TouchableOpacity>
 
-            {/* Impulse Monitor Card */}
             <TouchableOpacity
               onPress={() => {
                 triggerHaptic();
@@ -277,31 +274,30 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
               accessibilityRole="button"
               accessibilityLabel={`Stress Index: ${stressScore ?? "unavailable"}`}
             >
-              <Card variant="default" padding="md" className="shadow-card h-full justify-between">
-                <View className="flex-row items-center justify-between w-full mb-2">
+              <Card variant="default" padding="md" className="h-full justify-between">
+                <View className="flex-row items-center justify-between w-full mb-1.5">
                   <Text
-                    className="text-[11px] font-bold text-text-secondary uppercase tracking-wider font-sans flex-1 mr-1"
+                    className="text-sm font-londrina text-text-secondary flex-1 mr-1"
                     numberOfLines={1}
                   >
                     Stress Index
                   </Text>
-                  <Activity size={15} color="#a88544" />
+                  <Activity size={15} color="#43856f" />
                 </View>
 
-                {/* Clean Arch Gauge SVG */}
                 <View className="w-full items-center justify-center my-1 relative">
                   <Svg width={110} height={58} viewBox="0 0 100 52">
                     <Path
                       d="M 12 46 A 38 38 0 0 1 88 46"
                       fill="none"
-                      stroke="#e8e4d9"
+                      stroke="#d8e3da"
                       strokeWidth="7"
                       strokeLinecap="round"
                     />
                     <Path
                       d="M 12 46 A 38 38 0 0 1 88 46"
                       fill="none"
-                      stroke="#a88544"
+                      stroke="#43856f"
                       strokeWidth="7"
                       strokeLinecap="round"
                       strokeDasharray={`${GAUGE_CIRCUMFERENCE} ${GAUGE_CIRCUMFERENCE}`}
@@ -309,46 +305,47 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                     />
                   </Svg>
                   <View className="absolute bottom-0 items-center justify-center">
-                    <Text className="text-xl font-bold text-gold-ui font-sans">
+                    <Text className="text-[22px] font-londrina text-sage">
                       {stressScore ?? "--"}
                     </Text>
                   </View>
                 </View>
 
-                <Text className="text-[11px] text-text-muted text-center font-sans mt-2 leading-4">
-                  Lower is better. Tap to review subscriptions.
+                <Text className="text-xs text-text-muted text-center font-londrina-light mt-1.5">
+                  Lower is better. Tap to check purchases.
                 </Text>
               </Card>
             </TouchableOpacity>
           </View>
 
-          {/* Savings Trend Chart (weekly totals computed by the backend) */}
-          <Card variant="default" padding="md" className="shadow-card mb-4">
-            <View className="flex-row justify-between items-start mb-3">
-              <View className="flex-1 mr-2">
-                <Text className="text-sm font-bold text-text-primary font-sans">
-                  Savings Growth Trajectory
-                </Text>
-                <Text className="text-xs text-text-muted font-sans mt-0.5">
-                  {trend
-                    ? `₹${formatINR(trendTotal)} saved over the last 4 weeks`
-                    : "Weekly savings"}
-                </Text>
-              </View>
+          {/* Weekly Savings Trend Chart */}
+          <Card variant="default" padding="md">
+            <View className="mb-2.5">
+              <Text className="text-[19px] font-londrina text-primary">
+                Savings Growth Trajectory
+              </Text>
+              <Text className="text-xs text-text-muted font-londrina-light mt-0.5">
+                {trend
+                  ? `₹${formatINR(trendTotal)} saved over the last 4 weeks`
+                  : "Weekly savings"}
+              </Text>
             </View>
 
             {trend === null ? (
-              <Text className="text-xs text-text-muted italic font-sans py-6 text-center">
+              <Text className="text-xs text-text-muted font-londrina-light py-5 text-center">
                 Couldn't load your savings history. Pull down to retry.
               </Text>
             ) : !hasTrendData ? (
-              <Text className="text-xs text-text-muted italic font-sans py-6 text-center">
-                No savings recorded in the last 4 weeks yet. Round-ups and manual
-                deposits will show up here.
+              <Text className="text-xs text-text-muted font-londrina-light py-5 text-center">
+                No savings recorded in the last 4 weeks yet. Round-ups and manual deposits will show up here.
               </Text>
             ) : (
               <>
-                <View className="w-full h-36 overflow-hidden my-1 justify-end">
+                <View
+                  className="w-full h-36 overflow-hidden my-1 justify-end"
+                  accessible
+                  accessibilityLabel={`Weekly savings chart: ${formatINR(trendTotal)} rupees saved over the last 4 weeks`}
+                >
                   <Svg
                     width="100%"
                     height="100%"
@@ -357,8 +354,8 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                   >
                     <Defs>
                       <LinearGradient id="savingsGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <Stop offset="0%" stopColor="#144a32" stopOpacity="0.25" />
-                        <Stop offset="100%" stopColor="#144a32" stopOpacity="0.0" />
+                        <Stop offset="0%" stopColor="#144a32" stopOpacity="0.24" />
+                        <Stop offset="100%" stopColor="#144a32" stopOpacity="0.02" />
                       </LinearGradient>
                     </Defs>
                     <Path d={areaPath} fill="url(#savingsGrad)" />
@@ -369,7 +366,7 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                         cx={p.x}
                         cy={p.y}
                         r="4.5"
-                        fill="#144a32"
+                        fill="#43856f"
                         stroke="#ffffff"
                         strokeWidth="2"
                       />
@@ -377,16 +374,18 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                   </Svg>
                 </View>
 
-                <View className="flex-row justify-between mt-3 pt-2.5 border-t border-border/50 px-2">
+                <View className="flex-row justify-between mt-2.5 pt-2 border-t border-border-light px-1">
                   {(trend || []).map((w) => (
                     <View key={w.week_start} className="items-center">
-                      <Text className="text-[10px] text-text-muted font-bold font-sans">
-                        {new Date(w.week_start).toLocaleDateString("en-IN", {
+                      <Text className="text-xs text-text-muted font-londrina-light">
+                        {new Date(
+                          w.week_start.includes("T") ? w.week_start : `${w.week_start}T00:00:00`
+                        ).toLocaleDateString("en-IN", {
                           month: "short",
                           day: "numeric",
                         })}
                       </Text>
-                      <Text className="text-[10px] text-text-secondary font-sans">
+                      <Text className="text-xs text-primary font-londrina">
                         ₹{formatINR(w.saved)}
                       </Text>
                     </View>
@@ -398,17 +397,17 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
 
           {/* AI Cash Flow Narrative Card */}
           {stressSummary && (
-            <Card variant="peach" padding="md" className="shadow-card mb-4">
-              <View className="flex-row items-center mb-2">
-                <Sparkles size={16} color="#856529" className="mr-2" />
-                <Text className="text-xs font-bold text-text-primary font-sans ml-1">
+            <Card variant="sage" padding="md">
+              <View className="flex-row items-center mb-1.5">
+                <Sparkles size={15} color="#144a32" />
+                <Text className="text-[17px] font-londrina text-primary ml-1.5">
                   Cash Flow Diagnostic
                 </Text>
               </View>
-              <Text className="text-xs text-text-secondary font-sans leading-relaxed">
+              <Text className="text-[14px] text-primary font-londrina-light leading-snug">
                 {stressSummary}
               </Text>
-              <Text className="text-[10px] text-text-muted font-sans mt-2 italic">
+              <Text className="text-xs text-text-secondary font-londrina-light mt-1.5">
                 {summarySource === "ai"
                   ? "Summary written by the AI coach from the figures above."
                   : narrating
@@ -425,12 +424,12 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                 triggerHaptic();
                 navigation.navigate("SubscriptionNegotiator");
               }}
-              activeOpacity={0.8}
-              className="flex-1 p-3 rounded-2xl bg-white border border-border items-center shadow-card flex-row justify-center"
+              activeOpacity={0.82}
+              className="flex-1 py-3 px-3 rounded-[18px] bg-surface border-[1.5px] border-primary items-center flex-row justify-center"
               accessibilityRole="button"
               accessibilityLabel="Subscription Negotiator"
             >
-              <Text className="text-xs font-bold text-primary font-sans mr-1">
+              <Text className="text-sm font-londrina text-primary mr-1">
                 Pause Subscriptions
               </Text>
               <ArrowRight size={14} color="#144a32" />
@@ -441,13 +440,13 @@ export const InsightsScreen = ({ navigation }: { navigation: any }) => {
                 triggerHaptic();
                 navigation.navigate("EmergencyWithdrawal");
               }}
-              activeOpacity={0.8}
-              className="flex-1 p-3 rounded-2xl bg-white border border-border items-center shadow-card flex-row justify-center"
+              activeOpacity={0.82}
+              className="flex-1 py-3 px-3 rounded-[18px] bg-sage-light border-[1.5px] border-primary items-center flex-row justify-center"
               accessibilityRole="button"
               accessibilityLabel="Emergency Safety Net"
             >
-              <ShieldAlert size={14} color="#b3261e" className="mr-1" />
-              <Text className="text-xs font-bold text-danger font-sans ml-1">
+              <ShieldAlert size={14} color="#144a32" />
+              <Text className="text-sm font-londrina text-primary ml-1.5">
                 Emergency Net
               </Text>
             </TouchableOpacity>

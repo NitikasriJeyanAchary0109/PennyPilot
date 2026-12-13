@@ -1,8 +1,14 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { ArrowLeft } from "lucide-react-native";
 import { apiService, getErrorMessage } from "../../services/api";
-import { ScreenContainer, Card, Input, Button } from "../../components/ui";
+import {
+  ScreenContainer,
+  Card,
+  Input,
+  Button,
+  PennyPilotLogoIcon,
+  BackArrowDuotone,
+} from "../../components/ui";
 
 type Step = "email" | "code" | "done";
 
@@ -48,25 +54,34 @@ export const ForgotPasswordScreen = ({ navigation }: { navigation: any }) => {
   };
 
   return (
-    <ScreenContainer maxWidth={440} contentContainerClassName="justify-center py-6">
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center mb-4 shadow-card"
-        accessibilityRole="button"
-        accessibilityLabel="Back to sign in"
-      >
-        <ArrowLeft size={20} color="#144a32" />
-      </TouchableOpacity>
+    <ScreenContainer maxWidth={390} contentContainerClassName="justify-center py-4">
+      <View className="flex-row items-center justify-between mb-3">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          className="w-10 h-10 rounded-full bg-surface border-[1.5px] border-primary items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Back to sign in"
+        >
+          <BackArrowDuotone size={18} strokeColor="#144a32" />
+        </TouchableOpacity>
+        <PennyPilotLogoIcon size={64} />
+      </View>
 
-      <Card variant="default" padding="lg" className="shadow-card-elevated">
+      <Card variant="default" padding="lg">
         {step === "email" && (
           <>
-            <Text className="text-lg font-bold text-text-primary font-sans">Forgot your password?</Text>
-            <Text className="text-xs text-text-secondary mt-0.5 mb-4">
+            <Text className="text-[24px] font-londrina text-primary">
+              Forgot your password?
+            </Text>
+            <Text className="text-[14px] font-londrina-light text-text-muted mt-0.5 mb-4">
               Enter your email and we'll send a one-time code.
             </Text>
-            {error && <Text className="text-xs text-danger mb-3" accessibilityRole="alert">{error}</Text>}
+            {error && (
+              <Text className="text-xs font-londrina text-danger mb-3" accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
             <Input
               label="Email address"
               placeholder="name@college.edu"
@@ -77,17 +92,23 @@ export const ForgotPasswordScreen = ({ navigation }: { navigation: any }) => {
               autoCorrect={false}
               required
             />
-            <Button title="Send code" onPress={requestCode} loading={loading} />
+            <Button title="Send code" onPress={requestCode} loading={loading} size="lg" />
           </>
         )}
 
         {step === "code" && (
           <>
-            <Text className="text-lg font-bold text-text-primary font-sans">Check your email</Text>
-            <Text className="text-xs text-text-secondary mt-0.5 mb-4">
+            <Text className="text-[24px] font-londrina text-primary">
+              Check your email
+            </Text>
+            <Text className="text-[14px] font-londrina-light text-text-muted mt-0.5 mb-4">
               If that address has an account, a code is on its way. It works once and expires in 30 minutes.
             </Text>
-            {error && <Text className="text-xs text-danger mb-3" accessibilityRole="alert">{error}</Text>}
+            {error && (
+              <Text className="text-xs font-londrina text-danger mb-3" accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
             <Input
               label="Code from the email"
               value={code}
@@ -104,7 +125,7 @@ export const ForgotPasswordScreen = ({ navigation }: { navigation: any }) => {
               isPassword
               required
             />
-            <Button title="Set new password" onPress={submitNewPassword} loading={loading} />
+            <Button title="Set new password" onPress={submitNewPassword} loading={loading} size="lg" />
             <Button
               title="Use a different email"
               variant="ghost"
@@ -119,11 +140,13 @@ export const ForgotPasswordScreen = ({ navigation }: { navigation: any }) => {
 
         {step === "done" && (
           <>
-            <Text className="text-lg font-bold text-text-primary font-sans">Password updated</Text>
-            <Text className="text-xs text-text-secondary mt-0.5 mb-4">
+            <Text className="text-[24px] font-londrina text-primary">
+              Password updated
+            </Text>
+            <Text className="text-[14px] font-londrina-light text-text-muted mt-0.5 mb-4">
               You've been signed out everywhere. Sign in with your new password.
             </Text>
-            <Button title="Back to sign in" onPress={() => navigation.navigate("Login")} />
+            <Button title="Back to sign in" onPress={() => navigation.navigate("Login")} size="lg" />
           </>
         )}
       </Card>

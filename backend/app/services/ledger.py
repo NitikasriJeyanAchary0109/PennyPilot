@@ -227,30 +227,29 @@ def calculate_spent_amount(
 
 def check_budget_alert(db: Session, user_id: int, category: str) -> None:
     """Create a notification when a debit pushes a budget over its limit."""
-    budget = (
+    budgets = (
         db.query(Budget)
         .filter(
             Budget.user_id == user_id,
             func.lower(Budget.category) == category.strip().lower(),
             Budget.is_deleted == False,
         )
-        .first()
+        .all()
     )
-    if not budget:
-        return
-    spent = calculate_spent_amount(
-        db, user_id, budget.category, budget.period, budget.start_date
-    )
-    limit = Decimal(str(budget.limit_amount))
-    if spent > limit:
-        notify(
-            db,
-            user_id,
-            "budget_exceeded",
-            f"{budget.category} budget exceeded",
-            f"You've spent ₹{spent:.2f} against your ₹{limit:.2f} "
-            f"{budget.period} {budget.category} limit.",
+    for budget in budgets:
+        spent = calculate_spent_amount(
+            db, user_id, budget.category, budget.period, budget.start_date
         )
+        limit = Decimal(str(budget.limit_amount))
+        if spent > limit:
+            notify(
+                db,
+                user_id,
+                "budget_exceeded",
+                f"{budget.category} budget exceeded",
+                f"You've spent ₹{spent:.2f} against your ₹{limit:.2f} "
+                f"{budget.period} {budget.category} limit.",
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +304,7 @@ def apply_roundup_if_eligible(
     checking_balance: Optional[Decimal],
     threshold: Decimal = DEFAULT_ROUNDUP_THRESHOLD,
     commit: bool = True,
+    step: Optional[int] = None,
 ) -> dict:
     """
     Evaluates roundup eligibility, applies the roundup to goal.saved, persists a
@@ -324,12 +324,14 @@ def apply_roundup_if_eligible(
         threshold:        Minimum safe balance before roundup is paused.
         commit:           Commit after saving (default). Bulk callers pass False
                           to flush only and commit once themselves.
+        step:             The student's fixed rounding step (₹), or None for
+                          the default smart rule (see rule_engine.calculate_roundup).
 
     Returns:
         dict with keys: success, reason (if failed), save_id, roundup_amount,
         new_goal_amount.  No AI explanation — caller must fetch that separately.
     """
-    roundup_amount = calculate_roundup(Decimal(str(transaction.amount)))
+    roundup_amount = calculate_roundup(Decimal(str(transaction.amount)), step)
 
     if roundup_amount == Decimal("0.00"):
         return {

@@ -10,7 +10,7 @@ import {
   Input,
   Button,
   PennyPilotLogoIcon,
-  SavingsJarIllustration,
+  GoogleGDuotone,
 } from "../../components/ui";
 import { API_URL } from "../../config";
 
@@ -23,7 +23,6 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
   const [loading, setLoading] = useState(false);
   const { login, loginWithRefreshToken } = useAuth();
 
-  // Listen for incoming deep link URLs
   useEffect(() => {
     const handleDeepLink = (event: { url: string }) => {
       parseAndLoginFromUrl(event.url);
@@ -31,7 +30,6 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
 
     const subscription = Linking.addEventListener("url", handleDeepLink);
 
-    // Check if app was opened from a deep link initially
     Linking.getInitialURL().then((url) => {
       if (url) parseAndLoginFromUrl(url);
     });
@@ -57,7 +55,7 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
   };
 
   const handleLogin = async () => {
-    if (loading) return; // Enter and the button can both fire
+    if (loading) return;
     if (!email || !password) {
       setErrorMsg("Please enter both email and password.");
       return;
@@ -79,7 +77,9 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
     setLoading(true);
     try {
       const redirectUrl = Linking.createURL("oauth");
-      const authUrl = `${API_URL}/auth/google/login`;
+      const authUrl = `${API_URL}/auth/google/login?redirect_uri=${encodeURIComponent(
+        redirectUrl
+      )}`;
 
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
@@ -95,48 +95,37 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
 
   return (
     <ScreenContainer
-      maxWidth={440}
-      contentContainerClassName="justify-center py-6"
+      maxWidth={390}
+      contentContainerClassName="justify-center py-4"
     >
-      {/* Brand Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center">
-          <PennyPilotLogoIcon size={32} />
-          <View className="ml-2.5">
-            <Text className="text-xl font-bold text-primary font-sans tracking-tight">
-              Penny Pilot
-            </Text>
-            <Text className="text-xs text-text-muted font-sans font-medium">
-              Small steps. Bigger tomorrow.
-            </Text>
-          </View>
+      {/* Stitch Brand Header */}
+      <View className="flex-row items-center mb-3">
+        <PennyPilotLogoIcon size={68} />
+        <View className="ml-2.5 flex-1">
+          <Text className="text-[32px] leading-[34px] text-primary font-londrina tracking-wide">
+            Penny Pilot
+          </Text>
+          <Text className="text-[14px] text-text-muted font-londrina-light">
+            Small steps. Bigger tomorrow.
+          </Text>
         </View>
       </View>
 
-      {/* Hero Visual & Tagline */}
-      <View className="items-center my-3">
-        <Text className="text-xl font-bold text-text-primary text-center px-4 font-sans leading-tight">
-          Save a little today for a bigger you tomorrow
+      {/* Welcome Copy */}
+      <View className="mb-3 px-1">
+        <Text className="text-[26px] leading-[30px] text-primary font-londrina">
+          Welcome back
         </Text>
-        <View className="my-2 items-center justify-center">
-          <SavingsJarIllustration width={190} height={160} />
-        </View>
+        <Text className="text-[15px] text-text-muted font-londrina-light mt-0.5">
+          Sign in to see what your round-ups have grown.
+        </Text>
       </View>
 
-      {/* Form Card */}
-      <Card variant="default" padding="lg" className="shadow-card-elevated">
-        <View className="mb-4">
-          <Text className="text-lg font-bold text-text-primary font-sans">
-            Sign in
-          </Text>
-          <Text className="text-xs text-text-secondary mt-0.5">
-            Continue to your automated student savings
-          </Text>
-        </View>
-
+      {/* Stitch Card Form */}
+      <Card variant="default" padding="lg">
         {errorMsg && (
-          <View className="bg-danger-light/30 border border-danger/40 p-3 rounded-card-sm mb-4">
-            <Text className="text-danger text-xs font-medium text-center">
+          <View className="bg-danger-light/40 border border-danger p-3 rounded-[14px] mb-3">
+            <Text className="text-danger text-xs font-londrina text-center">
               {errorMsg}
             </Text>
           </View>
@@ -168,46 +157,55 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
           required
           returnKeyType="go"
           onSubmitEditing={handleLogin}
+          containerClassName="mb-1.5"
         />
 
         <TouchableOpacity
           onPress={() => navigation.navigate("ForgotPassword")}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          className="self-end -mt-2 mb-3"
+          className="self-end mb-3"
           accessibilityRole="button"
           accessibilityLabel="Forgot your password?"
         >
-          <Text className="text-xs font-semibold text-primary">Forgot password?</Text>
+          <Text className="text-[14px] font-londrina text-primary">
+            Forgot password?
+          </Text>
         </TouchableOpacity>
 
         <Button
           title="Sign in →"
           variant="primary"
+          size="lg"
           onPress={handleLogin}
           loading={loading}
-          className="mt-1"
         />
 
         {/* Divider */}
-        <View className="flex-row items-center my-4">
-          <View className="flex-1 h-[1px] bg-border" />
-          <Text className="text-text-muted text-xs font-semibold px-3 uppercase tracking-wider">
-            OR
+        <View className="flex-row items-center my-3.5">
+          <View className="flex-1 h-[1px] bg-primary/20" />
+          <Text className="text-text-muted text-xs font-londrina-light px-3">
+            or
           </Text>
-          <View className="flex-1 h-[1px] bg-border" />
+          <View className="flex-1 h-[1px] bg-primary/20" />
         </View>
 
         {/* Continue with Google */}
         <Button
           title="Continue with Google"
-          variant="secondary"
+          variant="nudge"
+          size="md"
+          leftIcon={<GoogleGDuotone size={18} strokeColor="#144a32" />}
           onPress={handleGoogleLogin}
           disabled={loading}
         />
 
+        <Text className="text-xs font-londrina-light text-text-muted text-center mt-2">
+          We never post to your socials.
+        </Text>
+
         {/* Register footer */}
-        <View className="flex-row justify-center items-center mt-5">
-          <Text className="text-xs text-text-secondary">
+        <View className="flex-row justify-center items-center mt-4 pt-3 border-t border-border-light">
+          <Text className="text-[15px] font-londrina-light text-text-secondary">
             Don't have an account?{" "}
           </Text>
           <TouchableOpacity
@@ -216,7 +214,7 @@ export const LoginScreen = ({ navigation }: { navigation: any }) => {
             accessibilityRole="button"
             accessibilityLabel="Register now"
           >
-            <Text className="text-xs font-bold text-primary">
+            <Text className="text-[15px] font-londrina text-primary underline">
               Register now
             </Text>
           </TouchableOpacity>

@@ -1,30 +1,33 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { Alert, confirmAction } from "../../utils/dialogs";
-import {
-  User,
-  Bell,
-  PieChart,
-  Receipt,
-  KeyRound,
-  MonitorSmartphone,
-  LogOut,
-  ChevronRight,
-} from "lucide-react-native";
+import { User, ChevronRight } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
 import { apiService, getErrorMessage } from "../../services/api";
-import { ScreenContainer, Header, Card, Chip } from "../../components/ui";
+import {
+  ScreenContainer,
+  Header,
+  Card,
+  Button,
+  BellDuotone,
+  PieChartDuotone,
+  ClockDuotone,
+  ReceiptDuotone,
+  KeyDuotone,
+  DeviceDuotone,
+} from "../../components/ui";
 
 export const ProfileScreen = () => {
-  const { logout, userRole } = useAuth();
+  const { logout } = useAuth();
   const navigation = useNavigation<any>();
 
   const [userProfile, setUserProfile] = useState<{
     full_name?: string;
     email?: string;
     role?: string;
+    has_password?: boolean;
   } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -102,169 +105,209 @@ export const ProfileScreen = () => {
     .slice(0, 2)
     .toUpperCase();
 
-  const roleLabel = "Student Saver";
-
   return (
     <ScreenContainer
       refreshing={refreshing}
       onRefresh={handleRefresh}
-      className="pt-2 pb-8"
+      className="pt-2 pb-4"
     >
-      {/* Brand Header */}
       <Header
-        title="Settings & Profile"
-        subtitle="Manage your Penny Pilot account"
+        title="Profile"
+        subtitle="Account, preferences & privacy"
         showLogo
+        logoSize={68}
         showNotification={false}
-        className="px-0 mb-4"
+        className="mb-2"
       />
 
-      {/* User Hero Card */}
-      <Card variant="default" padding="lg" className="items-center shadow-card mb-4">
-        <View className="w-20 h-20 rounded-full bg-sage-light border-2 border-border items-center justify-center mb-3 shadow-card">
-          <Text className="text-2xl font-bold text-primary font-sans">
-            {initials || <User size={32} color="#144a32" />}
-          </Text>
+      {/* Compact Stitch Student Identity Card */}
+      <Card variant="default" padding="md" className="mb-3">
+        <View className="flex-row items-center">
+          <View className="w-14 h-14 rounded-full bg-sage-light border-[1.5px] border-primary items-center justify-center mr-3.5">
+            <Text className="text-[22px] font-londrina text-primary">
+              {initials || <User size={26} color="#144a32" />}
+            </Text>
+          </View>
+          <View className="flex-1 min-w-0">
+            <Text className="text-[20px] font-londrina text-primary" numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text className="text-[13px] text-text-muted font-londrina-light" numberOfLines={1}>
+              {displayEmail}
+            </Text>
+            <View className="self-start mt-1.5 px-3 py-0.5 rounded-full bg-sage-light border border-primary">
+              <Text className="text-xs font-londrina text-primary">Student Account</Text>
+            </View>
+          </View>
         </View>
-
-        <Text className="text-lg font-bold text-text-primary font-sans mb-0.5">
-          {displayName}
-        </Text>
-        <Text className="text-xs text-text-muted font-sans mb-3">
-          {displayEmail}
-        </Text>
-
-        <Chip
-          label={roleLabel}
-          variant="success"
-          className="px-3 py-1"
-        />
       </Card>
 
-      {/* Settings Navigation List */}
-      <Card variant="default" padding="sm" className="shadow-card mb-4">
-        {/* Notifications */}
+      {/* App & Savings Settings Card */}
+      <Card variant="default" padding="none" className="mb-3">
         <TouchableOpacity
           onPress={() => {
             triggerHaptic();
-            navigation.navigate("Notifications");
+            navigation.navigate("RoundupSettings");
           }}
-          activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
+          activeOpacity={0.75}
+          className="flex-row items-center justify-between px-4 py-3 border-b border-border-light"
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel="Round-up rule"
         >
-          <View className="flex-row items-center">
-            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
-              <Bell size={16} color="#144a32" />
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+              <ClockDuotone size={18} strokeColor="#144a32" />
             </View>
-            <Text className="text-sm font-semibold text-text-primary font-sans">
-              Notifications & Alerts
-            </Text>
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">Round-up Rule</Text>
+              <Text className="text-xs font-londrina-light text-text-muted">
+                Auto spare-change rounding
+              </Text>
+            </View>
           </View>
-          <ChevronRight size={18} color="#707773" />
+          <ChevronRight size={18} color="#355f4d" />
         </TouchableOpacity>
 
-        {/* Budgets & Limits */}
-        <TouchableOpacity
-          onPress={() => {
-            triggerHaptic();
-            navigation.navigate("Budgets");
-          }}
-          activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
-          accessibilityRole="button"
-          accessibilityLabel="Budgets and Spending Limits"
-        >
-          <View className="flex-row items-center">
-            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
-              <PieChart size={16} color="#144a32" />
-            </View>
-            <Text className="text-sm font-semibold text-text-primary font-sans">
-              Budgets & Limits
-            </Text>
-          </View>
-          <ChevronRight size={18} color="#707773" />
-        </TouchableOpacity>
-
-        {/* Transactions */}
         <TouchableOpacity
           onPress={() => {
             triggerHaptic();
             navigation.navigate("Transactions");
           }}
-          activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
+          activeOpacity={0.75}
+          className="flex-row items-center justify-between px-4 py-3 border-b border-border-light"
           accessibilityRole="button"
           accessibilityLabel="Transactions, fix categories or remove entries"
         >
-          <View className="flex-row items-center">
-            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
-              <Receipt size={16} color="#144a32" />
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+              <ReceiptDuotone size={18} strokeColor="#144a32" />
             </View>
-            <Text className="text-sm font-semibold text-text-primary font-sans">
-              Transactions & Categories
-            </Text>
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">
+                Transactions & Statement Import
+              </Text>
+              <Text className="text-xs font-londrina-light text-text-muted">
+                Fix categories or sync CSV statements
+              </Text>
+            </View>
           </View>
-          <ChevronRight size={18} color="#707773" />
+          <ChevronRight size={18} color="#355f4d" />
         </TouchableOpacity>
 
-        {/* Change password */}
         <TouchableOpacity
           onPress={() => {
             triggerHaptic();
-            navigation.navigate("ChangePassword");
+            navigation.navigate("Budgets");
           }}
-          activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 border-b border-border/50 min-h-[50px]"
+          activeOpacity={0.75}
+          className="flex-row items-center justify-between px-4 py-3 border-b border-border-light"
           accessibilityRole="button"
-          accessibilityLabel="Change password"
+          accessibilityLabel="Budgets and Spending Limits"
         >
-          <View className="flex-row items-center">
-            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
-              <KeyRound size={16} color="#144a32" />
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+              <PieChartDuotone size={18} strokeColor="#144a32" />
             </View>
-            <Text className="text-sm font-semibold text-text-primary font-sans">
-              Change Password
-            </Text>
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">Budgets & Limits</Text>
+              <Text className="text-xs font-londrina-light text-text-muted">
+                Manage monthly & weekly caps
+              </Text>
+            </View>
           </View>
-          <ChevronRight size={18} color="#707773" />
+          <ChevronRight size={18} color="#355f4d" />
         </TouchableOpacity>
 
-        {/* Sign out everywhere */}
+        <TouchableOpacity
+          onPress={() => {
+            triggerHaptic();
+            navigation.navigate("Notifications");
+          }}
+          activeOpacity={0.75}
+          className="flex-row items-center justify-between px-4 py-3"
+          accessibilityRole="button"
+          accessibilityLabel="Notifications"
+        >
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+              <BellDuotone size={18} strokeColor="#144a32" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">Notifications</Text>
+              <Text className="text-xs font-londrina-light text-text-muted">
+                Budget & milestone alerts
+              </Text>
+            </View>
+          </View>
+          <ChevronRight size={18} color="#355f4d" />
+        </TouchableOpacity>
+      </Card>
+
+      {/* Account Security Card */}
+      <Card variant="default" padding="none" className="mb-3.5">
+        {userProfile?.has_password !== false && (
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic();
+              navigation.navigate("ChangePassword");
+            }}
+            activeOpacity={0.75}
+            className="flex-row items-center justify-between px-4 py-3 border-b border-border-light"
+            accessibilityRole="button"
+            accessibilityLabel="Change password"
+          >
+            <View className="flex-row items-center flex-1 mr-2">
+              <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+                <KeyDuotone size={18} strokeColor="#144a32" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[16px] font-londrina text-primary">
+                  Change Password
+                </Text>
+                <Text className="text-xs font-londrina-light text-text-muted">
+                  Update your login credentials
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#355f4d" />
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           onPress={handleLogoutEverywhere}
-          activeOpacity={0.7}
-          className="flex-row items-center justify-between p-3.5 min-h-[50px]"
+          activeOpacity={0.75}
+          className="flex-row items-center justify-between px-4 py-3"
           accessibilityRole="button"
           accessibilityLabel="Sign out of all devices"
         >
-          <View className="flex-row items-center">
-            <View className="w-8 h-8 rounded-full bg-sage-light items-center justify-center mr-3">
-              <MonitorSmartphone size={16} color="#144a32" />
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-9 h-9 rounded-full bg-sage-tint border border-primary items-center justify-center mr-3">
+              <DeviceDuotone size={18} strokeColor="#144a32" />
             </View>
-            <Text className="text-sm font-semibold text-text-primary font-sans">
-              Sign Out of All Devices
-            </Text>
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">
+                Sign out of all devices
+              </Text>
+              <Text className="text-xs font-londrina-light text-text-muted">
+                Revoke active sessions & tokens
+              </Text>
+            </View>
           </View>
-          <ChevronRight size={18} color="#707773" />
+          <ChevronRight size={18} color="#355f4d" />
         </TouchableOpacity>
-
       </Card>
 
-      {/* Logout Row */}
-      <TouchableOpacity
+      {/* Primary Log Out CTA + Privacy Footer */}
+      <Button
+        title="Log Out"
+        variant="primary"
+        size="lg"
         onPress={handleLogout}
-        activeOpacity={0.8}
-        className="flex-row items-center justify-center p-3.5 rounded-2xl bg-white border border-danger/30 shadow-card min-h-[48px]"
-        accessibilityRole="button"
         accessibilityLabel="Log out of Penny Pilot"
-      >
-        <LogOut size={16} color="#b3261e" className="mr-2" />
-        <Text className="text-sm font-bold text-danger font-sans ml-1.5">
-          Sign Out
-        </Text>
-      </TouchableOpacity>
+      />
+      <Text className="text-xs font-londrina-light text-text-muted text-center mt-2">
+        Your balances & savings stay private on your account.
+      </Text>
     </ScreenContainer>
   );
 };

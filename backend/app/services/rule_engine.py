@@ -42,16 +42,37 @@ MAX_FORECAST_DAYS = 10 * 365
 # Minimum account balance required before a roundup is swept
 DEFAULT_ROUNDUP_THRESHOLD = Decimal("20.00")
 
+# A student may replace the default ("smart") rounding rule with a fixed step:
+# every purchase is rounded up to the next multiple of that many rupees.
+MIN_ROUNDUP_STEP = 1
+MAX_ROUNDUP_STEP = 500
+ROUNDUP_STEP_PRESETS = (1, 5, 10, 20, 50, 100)
+# Purchase amounts used to show a student what a rule would save.
+ROUNDUP_EXAMPLE_AMOUNTS = (
+    Decimal("127.60"),
+    Decimal("145.00"),
+    Decimal("150.00"),
+    Decimal("499.00"),
+)
+
 
 # ===========================================================================
 # 1. ROUNDUP LOGIC
 # ===========================================================================
 
 
-def calculate_roundup(amount: Decimal) -> Decimal:
+def calculate_roundup(amount: Decimal, step: Optional[int] = None) -> Decimal:
     """
     Return the rupee-paise difference between *amount* and the next savings
-    milestone, following Penny Pilot's two-tier rounding rule:
+    milestone.
+
+    With a `step` (the student's own setting, ₹1–₹500) the milestone is the next
+    multiple of `step`; an amount that already is a multiple is left alone
+    (₹150 with a ₹10 step saves nothing), because it is already "round".
+        e.g. step 10: ₹127.60 → ₹130 → ₹2.40;  ₹145 → ₹150 → ₹5
+             step 100: ₹499 → ₹500 → ₹1;  ₹150 → ₹200 → ₹50
+
+    Without a step (the default) the smart two-tier rule applies:
 
     Tier 1 — amount has paise (fractional rupees):
         Round up to the next whole rupee.
@@ -71,13 +92,29 @@ def calculate_roundup(amount: Decimal) -> Decimal:
 
     Args:
         amount: Transaction amount in INR (must be ≥ 0).
+        step:   Fixed rounding step in whole rupees, or None for the smart rule.
 
     Returns:
         Roundup amount as Decimal with 2 decimal places. Returns Decimal('0.00')
         for non-positive amounts.
+
+    Raises:
+        ValueError: if `step` is outside MIN_ROUNDUP_STEP..MAX_ROUNDUP_STEP.
     """
     if amount <= Decimal("0"):
         return Decimal("0.00")
+
+    if step is not None:
+        if not MIN_ROUNDUP_STEP <= step <= MAX_ROUNDUP_STEP:
+            raise ValueError(
+                f"Round-up step must be between ₹{MIN_ROUNDUP_STEP} "
+                f"and ₹{MAX_ROUNDUP_STEP}."
+            )
+        unit = Decimal(step)
+        remainder = amount % unit
+        if remainder == 0:
+            return Decimal("0.00")
+        return (unit - remainder).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     # Separate rupees and paise
     rupees = int(amount)
@@ -93,6 +130,26 @@ def calculate_roundup(amount: Decimal) -> Decimal:
 
     roundup = next_milestone - amount
     return roundup.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def describe_roundup_rule(step: Optional[int]) -> str:
+    """One plain sentence describing a rounding rule (shown in the app)."""
+    if step is None:
+        return (
+            "Amounts with paise round up to the next rupee; "
+            "whole-rupee amounts round up to the next ₹10."
+        )
+    if step == 1:
+        return "Every purchase rounds up to the next whole rupee."
+    return f"Every purchase rounds up to the next multiple of ₹{step}."
+
+
+def roundup_examples(step: Optional[int]) -> list:
+    """What the rule saves on a few typical purchase amounts."""
+    return [
+        {"amount": amount, "roundup": calculate_roundup(amount, step)}
+        for amount in ROUNDUP_EXAMPLE_AMOUNTS
+    ]
 
 
 def is_eligible_for_roundup(
@@ -229,6 +286,11 @@ def savings_summary(savings_list) -> dict:
     manual_total = Decimal("0.00")
 
     for s in savings_list:
+        # Goal reallocations move existing savings between goals; counting them
+        # again would double-count lifetime and monthly totals.
+        if getattr(s, "source", None) == "goal_reallocation":
+            continue
+
         total += s.amount
         if getattr(s, "created_at", None) and s.created_at >= this_month:
             this_month_total += s.amount

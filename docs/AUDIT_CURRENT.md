@@ -12,9 +12,9 @@ This is a fresh pass over the code *as it is now*; the history of what was fixed
 
 ## 0. Status after the remediation pass
 
-Verified: ruff, black, mypy clean · **278 backend tests** (was 168) pass on SQLite **and** on PostgreSQL 18 (96 % line coverage) ·
-`pip-audit` reports no known vulnerabilities · `tsc` clean · **69 Jest tests** (was 34) · web bundle builds ·
-migrations 001–010 build exactly the model schema on PostgreSQL (`check_schema.py`, re-run is a no-op).
+Verified: ruff, black, mypy clean · **419 backend tests** (was 168) pass on SQLite **and** on PostgreSQL 18 (99 % line coverage) ·
+`pip-audit` reports no known vulnerabilities · `tsc` clean · **159 Jest tests** (was 34) · web bundle builds ·
+migrations 001–011 build exactly the model schema on PostgreSQL (`check_schema.py`, re-run is a no-op).
 Also checked by hand in the web app: password reset, change-password screen, category correction for a whole
 merchant, goal edit/delete screen and the on-track card.
 
@@ -41,7 +41,7 @@ merchant, goal edit/delete screen and the on-track card.
 | E2 | Medium | **Fixed** | Behind Caddy every request looked like it came from Caddy's container, so per-IP rate limits shared one bucket and audit rows held the wrong address. Uvicorn now runs with `--proxy-headers --forwarded-allow-ips '*'`; safe only while port 8000 stays unpublished (noted in the Dockerfile). Guarded by `tests/test_deployment_files.py`. Not run against a real Caddy. |
 | D1 | Medium | **Fixed** | CI now runs the whole suite on the PostgreSQL service as well (`TEST_DATABASE_URL`). Running it locally on PostgreSQL found one test inserting rows for a user that doesn't exist (SQLite ignores foreign keys); fixed. |
 | D2 | Low | **Fixed** | `google_auth.py` is covered on every rejection path; token validation, health check, DB session lifecycle and start-up are covered; total backend coverage is 96 %. |
-| D3 | Low | **Mostly fixed** | Screen-level tests (React Native Testing Library): Home and its three cards, Transactions, Forgot/Change password, Notifications, Goal detail, Chat, Spending habits, Register, Create goal, Goals list. Insights, Budgets, Negotiator, Withdrawal and the other onboarding screens still have none. |
+| D3 | Low | **Fixed** | Screen-level tests (React Native Testing Library): Home and its three cards, Transactions, Forgot/Change password, Notifications, Goal detail, Chat, Spending habits, Sign in, Register, Create goal, Goals list, Insights, Budgets, Withdrawal, Negotiator, Profile, Round-up tracker and every onboarding screen, plus `AuthContext`. Every student screen now has a screen-level test (the unused `GoalsDashboardScreen` re-export was deleted). Writing the Round-up tracker tests exposed a race: switching period before the first load finished let the older, slower response overwrite the newer figures; the screen now ignores any response that isn't the latest request. The same race existed in two more places and is fixed the same way: the Transactions search (results for "sw" arriving after "swiggy" replaced the list) and the Insights AI summary (wording for an older report arriving after a refresh replaced the new report's summary, so the text could quote a score no longer on screen). Each has a test that failed before the fix. Screen tests also flaked on a heavily loaded machine: the library's async wait is now 5 s (`frontend/test/setup.js`), and the Negotiator pause tests wait for the button to be enabled instead of pressing it while still disabled. |
 
 **UI polish pass (2026-11-10):** every main screen was reviewed at phone width in the web build and fixed where
 needed — Chat had no title and an invisible send button; the Insights label was truncated; the goal screen showed
@@ -62,6 +62,23 @@ that doesn't exist. The Goals tab and goal screen still said "Dream Engine" (a d
 goal is receiving round-ups. The withdrawal screen offered ₹500/₹1,000 chips with ₹2.30 available, pushed the ₹
 sign off-screen on web, and implied money is moved (it isn't). Covered by `src/__tests__/onboarding.test.tsx`.
 
+**Test pass (2026-11-16):** 75 backend and 23 frontend tests were added for behaviour that had none:
+ownership boundaries for every record endpoint (`test_ownership_boundaries.py`), ledger rules
+(`test_ledger_rules.py`), what the model is sent and how each AI feature fails (`test_ai_context.py`), Google
+callback rejections and account linking (`test_google_signin.py`), wellness reasons and edit validation
+(`test_scores_and_validation.py`), API-level user journeys (`test_user_journeys.py`), and screen tests for Sign in,
+Insights, Budgets and Withdrawal (`login.test.tsx`, `money.test.tsx`). Doing so exposed a **test-isolation bug**:
+`test_budgets.py`, `test_transactions.py` and `test_new_features.py` replaced `require_student` with "always user 1"
+(two of them at import time) and never restored it, so the first test of each later module ran with authentication
+switched off. The shared `client` fixture now starts from the real dependencies and those modules clean up after
+themselves. Also noticed: `apiService.manualSave` (no caller) omits the `source` field that `/savings/manual`
+requires, so it would get a 422 if anything used it.
+
+A second pass the same day added 26 backend tests (negotiator purchase/pause impact wording, subscription
+detection, savings-ledger edit rules, goal creation limits, CSV edge cases: `test_impact_and_ledger_edits.py`) and 27
+frontend tests (`authContext.test.tsx` for session restore/sign-in/sign-out, `setup-and-negotiator.test.tsx` for the
+onboarding screens and the Negotiator).
+
 **A bug found along the way (not in the original audit):** on the web build `Alert.alert` does nothing, so Sign Out,
 Delete budget and every error pop-up silently did nothing. All screens now use a shared dialog helper that uses the
 browser's `alert` / `confirm` on web (tested).
@@ -79,8 +96,8 @@ Python ≥ 3.10; migration 010 adds the `password_resets` table.
 | **Honesty of the UI** | 🟢 Good | No API call returns substitute data on failure (enforced by Jest tests); simulated rows are labelled; limits of the product (no bank, no money movement) are stated in the UI. |
 | **Authentication** | 🟢 Good | 15-min access tokens, rotating refresh with replay detection, session-wide logout, throttling on login / sign-up / Google / refresh / reset, Google ID-token verification, password change and e-mail reset. Gaps: in-process throttle counters, no e-mail verification at sign-up. |
 | **Dependencies** | 🟡 Better | Python audit clean; `axios` fixed; 21 npm findings remain, all build tooling behind a major Expo SDK upgrade. |
-| **Data / deployment** | 🟢 Good | Migrations 001–010 build exactly the model schema on PostgreSQL (checked by `scripts/check_schema.py`, wired into CI); container migrates on start; production refuses a default JWT secret. |
-| **Test coverage** | 🟢 Good backend, growing frontend | Backend 278 tests on SQLite and PostgreSQL, 96 % line coverage. Frontend: 69 tests (API/session layer plus the new screens). |
+| **Data / deployment** | 🟢 Good | Migrations 001–011 build exactly the model schema on PostgreSQL (checked by `scripts/check_schema.py`, wired into CI); container migrates on start; production refuses a default JWT secret. |
+| **Test coverage** | 🟢 Good backend, growing frontend | Backend 419 tests on SQLite and PostgreSQL, 99 % line coverage, including API-level user journeys. Frontend: 159 tests (API/session layer, auth context and every student screen). |
 | **Maintainability** | 🟡 Fair | Layering restored (rule engine is pure again), stale code removed. Still: a few unused endpoints and two oversized files. |
 
 ---

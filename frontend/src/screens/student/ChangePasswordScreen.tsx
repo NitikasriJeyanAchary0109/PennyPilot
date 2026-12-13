@@ -1,10 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
-import { ArrowLeft } from "lucide-react-native";
+import { Text } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { apiService, getErrorMessage } from "../../services/api";
 import { Alert } from "../../utils/dialogs";
-import { ScreenContainer, Card, Input, Button } from "../../components/ui";
+import { ScreenContainer, Header, Card, Input, Button } from "../../components/ui";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -39,22 +38,24 @@ export const ChangePasswordScreen = () => {
   };
 
   return (
-    <ScreenContainer maxWidth={440} className="pt-2 pb-8">
-      <View className="flex-row items-center mb-4">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center mr-3 shadow-card"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <ArrowLeft size={20} color="#144a32" />
-        </TouchableOpacity>
-        <Text className="text-lg font-bold text-text-primary font-sans">Change password</Text>
-      </View>
+    <ScreenContainer maxWidth={390} className="pt-2">
+      <Header
+        title="Change password"
+        subtitle="Keep your student account secure"
+        onBack={() => navigation.goBack()}
+        backLabel="Back"
+        showLogo
+        logoSize={60}
+        showNotification={false}
+        className="mb-3"
+      />
 
-      <Card variant="default" padding="lg" className="shadow-card">
-        {error && <Text className="text-xs text-danger mb-3" accessibilityRole="alert">{error}</Text>}
+      <Card variant="default" padding="lg">
+        {error && (
+          <Text className="text-xs font-londrina text-danger mb-3" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
         <Input label="Current password" value={current} onChangeText={setCurrent} isPassword required />
         <Input
           label="New password"
@@ -65,7 +66,7 @@ export const ChangePasswordScreen = () => {
           required
         />
         <Input label="New password again" value={again} onChangeText={setAgain} isPassword required />
-        <Button title="Change password" onPress={submit} loading={loading} />
+        <Button title="Change password" onPress={submit} loading={loading} size="lg" />
       </Card>
     </ScreenContainer>
   );

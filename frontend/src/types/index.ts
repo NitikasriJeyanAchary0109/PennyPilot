@@ -5,6 +5,7 @@ export interface User {
   phone?: string;
   role: "student";
   has_completed_onboarding: boolean;
+  has_password?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -89,17 +90,19 @@ export interface Transaction {
 
 export interface Budget {
   budget_id: number;
-  trans_id: number;
-  report_id: number;
+  trans_id?: number;
+  report_id?: number;
   category: string;
   limit_amount: number;
   spent: number;
   period: string;
+  status?: "safe" | "warning" | "exceeded";
+  progress_percentage?: number;
 }
 
 export interface AIRecommendation {
   rec_id: number;
-  budget_id: number;
+  budget_id?: number | null;
   rec_type: string;
   content: string;
 }

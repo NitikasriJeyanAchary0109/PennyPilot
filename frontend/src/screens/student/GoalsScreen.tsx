@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { Target, Plus, ChevronRight, Calendar } from "lucide-react-native";
+import { Plus, ChevronRight, Calendar } from "lucide-react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
@@ -12,6 +12,8 @@ import {
   Skeleton,
   EmptyState,
   Button,
+  SproutDuotone,
+  NavGoalsIcon,
 } from "../../components/ui";
 
 interface GoalItem {
@@ -24,10 +26,6 @@ interface GoalItem {
   progress_percentage?: number;
 }
 
-/**
- * The goal the backend sends round-ups to: the oldest active one
- * (ledger.pick_roundup_goal). The list arrives in that same order.
- */
 const roundupGoalIdOf = (goals: GoalItem[]): number | undefined =>
   goals.find((g) => g.status === "active")?.goal_id;
 
@@ -49,7 +47,6 @@ export const GoalsScreen = () => {
   const loadGoals = useCallback(async () => {
     try {
       setLoading(true);
-      // The list endpoint already includes the backend-computed progress_percentage.
       const rawGoals = await apiService.getGoals();
       setGoals(Array.isArray(rawGoals) ? rawGoals : []);
       setError(null);
@@ -88,11 +85,11 @@ export const GoalsScreen = () => {
       onRefresh={handleRefresh}
       className="pt-2"
     >
-      {/* Brand Header */}
       <Header
         title="Goals"
         subtitle="What your round-ups are saving toward"
         showLogo
+        logoSize={64}
         showNotification={false}
         rightAction={
           <TouchableOpacity
@@ -101,30 +98,30 @@ export const GoalsScreen = () => {
               navigation.navigate("GoalCreation");
             }}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            className="w-10 h-10 rounded-full bg-primary items-center justify-center shadow-button"
+            className="w-10 h-10 rounded-full bg-primary items-center justify-center"
             accessibilityRole="button"
             accessibilityLabel="Create a new savings goal"
           >
             <Plus size={20} color="#ffffff" />
           </TouchableOpacity>
         }
-        className="px-0 mb-3"
+        className="mb-2"
       />
 
       {error && (
-        <Card variant="peach" padding="md" className="mb-3">
-          <Text className="text-xs text-text-secondary font-sans">{error}</Text>
+        <Card variant="sage" padding="md" className="mb-3">
+          <Text className="text-xs text-primary font-londrina">{error}</Text>
         </Card>
       )}
 
       {loading && goals.length === 0 ? (
-        <View className="py-4 space-y-4">
-          <Skeleton width="100%" height={120} className="rounded-card mb-3" />
-          <Skeleton width="100%" height={120} className="rounded-card mb-3" />
-          <Skeleton width="100%" height={120} className="rounded-card" />
+        <View className="py-2 gap-3">
+          <Skeleton width="100%" height={115} className="rounded-[18px]" />
+          <Skeleton width="100%" height={115} className="rounded-[18px]" />
+          <Skeleton width="100%" height={115} className="rounded-[18px]" />
         </View>
       ) : goals.length === 0 && !error ? (
-        <Card variant="default" padding="lg" className="my-6 shadow-card">
+        <Card variant="default" padding="lg" className="my-4">
           <EmptyState
             title="No goals yet"
             description="Set your first savings goal and Penny Pilot will round up each purchase toward it."
@@ -133,11 +130,11 @@ export const GoalsScreen = () => {
               triggerHaptic();
               navigation.navigate("GoalCreation");
             }}
-            icon={<Target size={32} color="#144a32" />}
+            icon={<NavGoalsIcon size={32} strokeColor="#144a32" />}
           />
         </Card>
       ) : goals.length === 0 ? null : (
-        <View className="mb-6 space-y-3.5">
+        <View className="gap-3">
           {goals.map((goal, idx) => {
             const isRoundupGoal = goal.goal_id === roundupGoalId;
             const isCompleted = goal.status === "completed";
@@ -156,79 +153,76 @@ export const GoalsScreen = () => {
                   triggerHaptic();
                   navigation.navigate("GoalDetail", { goal });
                 }}
-                activeOpacity={0.8}
+                activeOpacity={0.82}
                 accessibilityRole="button"
                 accessibilityLabel={`${goal.goal_name}, saved ₹${formatINR(goal.saved)} of ₹${formatINR(goal.target)}`}
-                className="mb-3.5"
               >
-                <Card variant="default" padding="md" className="shadow-card">
-                  {/* Top Row: Icon, Title & Target */}
-                  <View className="flex-row items-center justify-between mb-3">
+                <Card variant="default" padding="md">
+                  <View className="flex-row items-center justify-between mb-2.5">
                     <View className="flex-row items-center flex-1 mr-2">
-                      <View className="w-10 h-10 rounded-full bg-sage-light items-center justify-center mr-3 border border-border">
-                        <Target size={18} color="#144a32" />
+                      <View className="w-11 h-11 rounded-[14px] bg-sage-light border-[1.5px] border-primary items-center justify-center mr-3">
+                        <SproutDuotone size={22} strokeColor="#144a32" />
                       </View>
                       <View className="flex-1">
                         <Text
-                          className="text-base font-bold text-text-primary font-sans"
+                          className="text-[19px] font-londrina text-primary"
                           numberOfLines={1}
                         >
                           {goal.goal_name}
                         </Text>
-                        {(isRoundupGoal || isCompleted) && (
-                          <View className="flex-row mt-1">
+                        <View className="flex-row flex-wrap items-center gap-2 mt-0.5">
+                          {(isRoundupGoal || isCompleted) && (
                             <View
-                              className={`px-2 py-0.5 rounded-full ${
-                                isCompleted ? "bg-gold-light" : "bg-primary-tint"
+                              className={`px-2.5 py-0.5 rounded-full border border-primary ${
+                                isCompleted ? "bg-sage text-white" : "bg-sage-light"
                               }`}
                             >
                               <Text
-                                className={`text-[10px] font-bold font-sans ${
-                                  isCompleted ? "text-gold-text" : "text-primary"
+                                className={`text-xs font-londrina ${
+                                  isCompleted ? "text-white" : "text-primary"
                                 }`}
                               >
                                 {isCompleted ? "Reached" : "Receiving round-ups"}
                               </Text>
                             </View>
-                          </View>
-                        )}
-                        {deadlineStr && (
-                          <View className="flex-row items-center mt-0.5">
-                            <Calendar size={11} color="#666e69" />
-                            <Text className="text-[11px] text-text-muted ml-1 font-sans">
-                              Target: {deadlineStr}
-                            </Text>
-                          </View>
-                        )}
+                          )}
+                          {deadlineStr && (
+                            <View className="flex-row items-center">
+                              <Calendar size={12} color="#6b726c" />
+                              <Text className="text-xs text-text-muted ml-1 font-londrina-light">
+                                Target: {deadlineStr}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
                       </View>
                     </View>
-                    <ChevronRight size={18} color="#707773" />
+                    <ChevronRight size={18} color="#144a32" />
                   </View>
 
-                  {/* Progress Bar (zero arithmetic, uses backend percentage) */}
                   {goal.progress_percentage !== undefined ? (
-                    <View className="mt-1">
+                    <View>
                       <ProgressBar
                         progress={goal.progress_percentage}
-                        height={7}
+                        height={9}
                         fillColor="bg-primary"
-                        trackColor="bg-cream"
+                        trackColor="bg-sage-tint"
                       />
                       <View className="flex-row justify-between items-center mt-1.5">
-                        <Text className="text-xs font-semibold text-text-secondary font-sans">
+                        <Text className="text-[14px] font-londrina text-primary">
                           ₹{formatINR(goal.saved)} saved
                         </Text>
-                        <Text className="text-xs font-bold text-primary font-sans">
-                          {Math.round(goal.progress_percentage)}% • Target ₹{formatINR(goal.target)}
+                        <Text className="text-[13px] font-londrina-light text-text-secondary">
+                          {Math.round(goal.progress_percentage)}% · Target ₹{formatINR(goal.target)}
                         </Text>
                       </View>
                     </View>
                   ) : (
-                    <View className="flex-row justify-between items-center mt-2">
-                      <Text className="text-xs font-semibold text-text-secondary font-sans">
+                    <View className="flex-row justify-between items-center mt-1">
+                      <Text className="text-[14px] font-londrina text-primary">
                         ₹{formatINR(goal.saved)} saved
                       </Text>
-                      <Text className="text-xs font-bold text-text-primary font-sans">
+                      <Text className="text-[13px] font-londrina-light text-text-secondary">
                         Target: ₹{formatINR(goal.target)}
                       </Text>
                     </View>
@@ -238,13 +232,16 @@ export const GoalsScreen = () => {
             );
           })}
 
-          <Text className="text-[11px] text-text-muted font-sans leading-relaxed px-1 mb-3">
-            Round-ups go to your oldest active goal. When it's reached, the next one takes over.
-          </Text>
+          <Card variant="sage" padding="sm">
+            <Text className="text-xs font-londrina-light text-primary text-center">
+              Round-ups go to your oldest active goal. When it's reached, the next one takes over.
+            </Text>
+          </Card>
 
           <Button
             title="Add another goal"
-            variant="secondary"
+            variant="primary"
+            size="lg"
             onPress={() => {
               triggerHaptic();
               navigation.navigate("GoalCreation");

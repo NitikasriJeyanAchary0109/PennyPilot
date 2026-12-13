@@ -1,17 +1,16 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   Modal,
-  
+  KeyboardAvoidingView,
+  Platform,
   TextInput,
-  ActivityIndicator,
 } from "react-native";
 import { Alert } from "../../utils/dialogs";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {
-  ArrowLeft,
   Plus,
   Edit3,
   Trash2,
@@ -31,6 +30,7 @@ import { apiService, getErrorMessage } from "../../services/api";
 import { DEFAULT_CATEGORIES } from "../../constants/categories";
 import {
   ScreenContainer,
+  Header,
   Card,
   Chip,
   ProgressBar,
@@ -56,10 +56,9 @@ export const BudgetsScreen = () => {
   const [category, setCategory] = useState(DEFAULT_CATEGORIES[0]);
   const [customCategory, setCustomCategory] = useState("");
   const [limitAmount, setLimitAmount] = useState("");
+  const [period, setPeriod] = useState<"monthly" | "weekly">("monthly");
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Budgets only track spending whose category matches, so the picks are the
-  // same list the purchase form uses; students can also type their own.
   const categories = DEFAULT_CATEGORIES;
 
   const triggerHaptic = () => {
@@ -91,9 +90,11 @@ export const BudgetsScreen = () => {
     }
   }, []);
 
-  useEffect(() => {
-    loadBudgetData();
-  }, [loadBudgetData]);
+  useFocusEffect(
+    useCallback(() => {
+      loadBudgetData();
+    }, [loadBudgetData])
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -114,6 +115,7 @@ export const BudgetsScreen = () => {
     setCategory(DEFAULT_CATEGORIES[0]);
     setCustomCategory("");
     setLimitAmount("");
+    setPeriod("monthly");
     setModalVisible(true);
   };
 
@@ -121,7 +123,9 @@ export const BudgetsScreen = () => {
     triggerHaptic();
     setEditingBudget(budget);
     setCategory(budget.category);
+    setCustomCategory("");
     setLimitAmount(String(budget.limit_amount));
+    setPeriod(budget.period === "weekly" ? "weekly" : "monthly");
     setModalVisible(true);
   };
 
@@ -142,12 +146,13 @@ export const BudgetsScreen = () => {
       if (editingBudget) {
         await apiService.updateBudget(editingBudget.id, {
           limit_amount: amountVal,
+          period,
         });
       } else {
         await apiService.createBudget({
           category: chosenCategory,
           limit_amount: amountVal,
-          period: "monthly",
+          period,
         });
       }
       try {
@@ -206,70 +211,60 @@ export const BudgetsScreen = () => {
     <ScreenContainer
       refreshing={refreshing}
       onRefresh={handleRefresh}
-      className="pt-2 pb-8"
+      className="pt-2"
     >
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center">
+      <Header
+        title="Budgets & Limits"
+        subtitle="Stay comfortably within your student cycle"
+        onBack={() => {
+          triggerHaptic();
+          navigation.goBack();
+        }}
+        backLabel="Back"
+        showLogo
+        logoSize={60}
+        showNotification={false}
+        rightAction={
           <TouchableOpacity
-            onPress={() => {
-              triggerHaptic();
-              navigation.goBack();
-            }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center mr-3 shadow-card"
+            onPress={handleOpenCreate}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            className="flex-row items-center px-3 py-2 rounded-full bg-primary"
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel="Add new budget boundary"
           >
-            <ArrowLeft size={20} color="#144a32" />
+            <Plus size={14} color="#ffffff" />
+            <Text className="text-xs font-londrina text-white ml-1">New Budget</Text>
           </TouchableOpacity>
-          <Text className="text-lg font-bold text-text-primary font-sans">
-            Budgets & Limits
-          </Text>
-        </View>
+        }
+        className="mb-2"
+      />
 
-        <TouchableOpacity
-          onPress={handleOpenCreate}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          className="flex-row items-center px-3 py-2 rounded-xl bg-primary shadow-button"
-          accessibilityRole="button"
-          accessibilityLabel="Add new budget boundary"
-        >
-          <Plus size={16} color="#ffffff" />
-          <Text className="text-xs font-bold text-white font-sans ml-1">
-            New Budget
+      {/* Summary Card (October Summary Style) */}
+      <Card variant="default" padding="md" className="mb-3.5">
+        <View className="flex-row items-baseline justify-between mb-3">
+          <Text className="text-sm font-londrina-light text-text-muted">
+            Budget Summary
           </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Summary Card */}
-      <Card variant="forest" padding="lg" className="shadow-card mb-4">
-        <Text className="text-xs font-semibold text-sage-light uppercase tracking-wider font-sans mb-1">
-          Monthly Budget Summary
-        </Text>
-        <View className="flex-row items-baseline mb-4">
-          <Text className="text-3xl font-bold text-white font-sans">
-            ₹{formatINR(summary.total_budgeted)}
-          </Text>
-          <Text className="text-xs text-sage-light font-sans ml-2">
-            allocated
-          </Text>
-        </View>
-
-        <View className="flex-row space-x-3 pt-3 border-t border-white/10">
-          <View className="flex-1 bg-white/10 rounded-xl p-3 mr-1.5">
-            <Text className="text-[10px] font-bold text-sage-light uppercase tracking-wider font-sans">
-              Total Spent
+          <View className="flex-row items-baseline">
+            <Text className="text-[28px] font-londrina text-primary">
+              ₹{formatINR(summary.total_budgeted)}
             </Text>
-            <Text className="text-base font-bold text-white font-sans mt-0.5">
+            <Text className="text-xs text-text-muted font-londrina-light ml-1.5">
+              allocated
+            </Text>
+          </View>
+        </View>
+
+        <View className="flex-row gap-2.5 pt-2.5 border-t border-border-light">
+          <View className="flex-1 bg-sage-tint border border-primary/30 rounded-[14px] p-2.5">
+            <Text className="text-xs font-londrina-light text-text-muted">Total Spent</Text>
+            <Text className="text-[18px] font-londrina text-primary mt-0.5">
               ₹{formatINR(summary.total_spent)}
             </Text>
           </View>
-          <View className="flex-1 bg-white/10 rounded-xl p-3 ml-1.5">
-            <Text className="text-[10px] font-bold text-sage-light uppercase tracking-wider font-sans">
-              Remaining
-            </Text>
-            <Text className="text-base font-bold text-gold font-sans mt-0.5">
+          <View className="flex-1 bg-sage-light border border-primary/40 rounded-[14px] p-2.5">
+            <Text className="text-xs font-londrina-light text-text-secondary">Remaining</Text>
+            <Text className="text-[18px] font-londrina text-primary mt-0.5">
               ₹{formatINR(summary.remaining)}
             </Text>
           </View>
@@ -277,71 +272,84 @@ export const BudgetsScreen = () => {
       </Card>
 
       {loadError && (
-        <Card variant="peach" padding="md" className="mb-3">
-          <Text className="text-xs text-text-secondary font-sans">{loadError}</Text>
+        <Card variant="sage" padding="md" className="mb-3">
+          <Text className="text-xs text-primary font-londrina">{loadError}</Text>
         </Card>
       )}
 
-      {/* Budgets List */}
       <View className="mb-2">
-        <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-3">
+        <Text className="text-[17px] font-londrina text-primary mb-2.5">
           Category Limits
         </Text>
 
         {loading && budgets.length === 0 ? (
-          <View className="space-y-3 py-2">
-            <Skeleton width="100%" height={90} className="rounded-card mb-3" />
-            <Skeleton width="100%" height={90} className="rounded-card mb-3" />
-            <Skeleton width="100%" height={90} className="rounded-card" />
+          <View className="gap-3 py-2">
+            <Skeleton width="100%" height={90} className="rounded-[18px]" />
+            <Skeleton width="100%" height={90} className="rounded-[18px]" />
+            <Skeleton width="100%" height={90} className="rounded-[18px]" />
           </View>
         ) : budgets.length === 0 && !loadError ? (
-          <Card variant="default" padding="lg" className="items-center shadow-card my-4">
+          <Card variant="default" padding="lg" className="items-center my-3">
             <EmptyState
               title="No budgets set yet"
               description="Establish category spending limits (e.g. Coffee, Dining) to receive smart micro-savings suggestions."
               actionTitle="+ Set first budget"
               onAction={handleOpenCreate}
-              icon={<PieChart size={32} color="#144a32" />}
+              icon={<PieChart size={30} color="#144a32" />}
             />
           </Card>
         ) : (
-          <View className="space-y-3">
+          <View className="gap-3">
             {budgets.map((b) => {
               const limit = Number(b.limit_amount) || 0;
               const spent = Number(b.spent_amount) || 0;
               const remaining = Number(b.remaining_amount) || 0;
               const isOver = Boolean(b.is_over_limit);
+              const budgetStatus: "safe" | "warning" | "exceeded" =
+                b.status || (isOver ? "exceeded" : "safe");
+              const progressPct =
+                typeof b.progress_percentage === "number"
+                  ? b.progress_percentage
+                  : isOver
+                  ? 100
+                  : 0;
 
               return (
                 <Card
                   key={b.id}
                   variant="default"
                   padding="md"
-                  className={`shadow-card mb-3 ${isOver ? "border-danger/30" : ""}`}
+                  className={budgetStatus === "exceeded" ? "border-danger" : ""}
                 >
                   <View className="flex-row justify-between items-center mb-2.5">
                     <View className="flex-row items-center flex-1 mr-2">
-                      <View className="w-9 h-9 rounded-full bg-sage-light border border-border items-center justify-center mr-2.5">
+                      <View className="w-9 h-9 rounded-full bg-sage-light border border-primary items-center justify-center mr-2.5">
                         {getCategoryIcon(b.category)}
                       </View>
                       <View className="flex-1">
                         <Text
-                          className="text-sm font-bold text-text-primary font-sans"
+                          className="text-[17px] font-londrina text-primary"
                           numberOfLines={1}
                         >
                           {b.category}
                         </Text>
-                        <Text className="text-[11px] text-text-muted font-sans mt-0.5">
-                          {b.period || "Monthly"} cycle
+                        <Text className="text-xs text-text-muted font-londrina-light capitalize">
+                          {b.period || "monthly"} cycle
                         </Text>
                       </View>
                     </View>
 
-                    {isOver ? (
+                    {budgetStatus === "exceeded" ? (
                       <Chip
                         label="Exceeded"
                         variant="danger"
-                        icon={<AlertTriangle size={12} color="#b3261e" />}
+                        icon={<AlertTriangle size={12} color="#ba1a1a" />}
+                      />
+                    ) : budgetStatus === "warning" ? (
+                      <Chip
+                        label="Near Limit"
+                        variant="warning"
+                        icon={<AlertTriangle size={12} color="#355f4d" />}
                       />
                     ) : (
                       <Chip
@@ -352,23 +360,34 @@ export const BudgetsScreen = () => {
                     )}
                   </View>
 
-                  {/* Figure Row */}
-                  <View className="flex-row justify-between items-center py-1">
-                    <Text className="text-xs text-text-secondary font-sans">
-                      Spent: <Text className="font-bold text-text-primary">₹{formatINR(spent)}</Text>
+                  <ProgressBar
+                    progress={progressPct}
+                    height={8}
+                    fillColor={
+                      budgetStatus === "exceeded"
+                        ? "bg-danger"
+                        : budgetStatus === "warning"
+                        ? "bg-sage"
+                        : "bg-primary"
+                    }
+                    className="mb-2"
+                  />
+
+                  <View className="flex-row justify-between items-center py-0.5">
+                    <Text className="text-xs text-text-secondary font-londrina-light">
+                      Spent: <Text className="font-londrina text-primary">₹{formatINR(spent)}</Text>
                     </Text>
-                    <Text className="text-xs text-text-secondary font-sans">
-                      Limit: <Text className="font-bold text-text-primary">₹{formatINR(limit)}</Text>
+                    <Text className="text-xs text-text-secondary font-londrina-light">
+                      Limit: <Text className="font-londrina text-primary">₹{formatINR(limit)}</Text>
                     </Text>
                   </View>
 
-                  {/* Remaining amount row */}
-                  <View className="flex-row justify-between items-center mt-1 pt-2 border-t border-border/40">
-                    <Text className="text-[11px] text-text-muted font-sans">
+                  <View className="flex-row justify-between items-center mt-1.5 pt-2 border-t border-border-light">
+                    <Text className="text-xs text-text-muted font-londrina-light">
                       Remaining balance:
                     </Text>
                     <Text
-                      className={`text-xs font-bold font-sans ${
+                      className={`text-sm font-londrina ${
                         isOver ? "text-danger" : "text-primary"
                       }`}
                     >
@@ -376,32 +395,27 @@ export const BudgetsScreen = () => {
                     </Text>
                   </View>
 
-                  {/* Actions */}
-                  <View className="flex-row justify-end space-x-2 mt-3 pt-2 border-t border-border/30">
+                  <View className="flex-row justify-end gap-2 mt-2.5 pt-2 border-t border-border-light">
                     <TouchableOpacity
                       onPress={() => handleOpenEdit(b)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      className="px-3 py-1.5 rounded-xl bg-sage-light border border-border mr-2 flex-row items-center"
+                      className="px-3 py-1.5 rounded-full bg-sage-light border border-primary flex-row items-center"
                       accessibilityRole="button"
                       accessibilityLabel={`Edit ${b.category} budget`}
                     >
                       <Edit3 size={12} color="#144a32" />
-                      <Text className="text-xs font-bold text-primary font-sans ml-1">
-                        Edit
-                      </Text>
+                      <Text className="text-xs font-londrina text-primary ml-1">Edit</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       onPress={() => handleDelete(b)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      className="px-3 py-1.5 rounded-xl bg-danger-light border border-danger/20 flex-row items-center"
+                      className="px-3 py-1.5 rounded-full bg-danger-light border border-danger flex-row items-center"
                       accessibilityRole="button"
                       accessibilityLabel={`Delete ${b.category} budget`}
                     >
-                      <Trash2 size={12} color="#b3261e" />
-                      <Text className="text-xs font-bold text-danger font-sans ml-1">
-                        Delete
-                      </Text>
+                      <Trash2 size={12} color="#ba1a1a" />
+                      <Text className="text-xs font-londrina text-danger ml-1">Delete</Text>
                     </TouchableOpacity>
                   </View>
                 </Card>
@@ -413,25 +427,27 @@ export const BudgetsScreen = () => {
 
       {/* Modal Dialog */}
       <Modal visible={modalVisible} transparent animationType="fade">
-        <View className="flex-1 justify-center px-5 bg-black/40">
-          <View className="bg-white rounded-3xl p-5 border border-border shadow-card">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          className="flex-1 justify-center px-5 bg-black/40"
+        >
+          <View className="bg-surface rounded-[22px] p-5 border-[1.5px] border-primary">
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-base font-bold text-text-primary font-sans">
+              <Text className="text-[20px] font-londrina text-primary">
                 {editingBudget ? "Edit Budget Limit" : "New Spending Limit"}
               </Text>
               <TouchableOpacity
                 onPress={() => setModalVisible(false)}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                className="w-8 h-8 rounded-full bg-cream border border-border items-center justify-center"
+                className="w-8 h-8 rounded-full bg-cream border border-primary items-center justify-center"
               >
-                <X size={16} color="#707773" />
+                <X size={16} color="#144a32" />
               </TouchableOpacity>
             </View>
 
-            {/* Category selection */}
             {!editingBudget ? (
-              <View className="mb-4">
-                <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-2">
+              <View className="mb-3.5">
+                <Text className="text-xs font-londrina-light text-text-muted mb-2">
                   Category
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -445,17 +461,15 @@ export const BudgetsScreen = () => {
                           setCustomCategory("");
                           setCategory(cat);
                         }}
-                        className={`px-3 py-2 rounded-xl border mb-1.5 ${
+                        className={`px-3 py-1.5 rounded-full border-[1.5px] ${
                           isSelected
-                            ? "bg-primary border-primary shadow-button"
-                            : "bg-cream border-border"
+                            ? "bg-primary border-primary"
+                            : "bg-sage-tint border-primary"
                         }`}
                       >
                         <Text
-                          className={`text-xs font-sans ${
-                            isSelected
-                              ? "font-bold text-white"
-                              : "font-semibold text-text-secondary"
+                          className={`text-xs font-londrina ${
+                            isSelected ? "text-white" : "text-primary"
                           }`}
                         >
                           {cat}
@@ -468,35 +482,67 @@ export const BudgetsScreen = () => {
                   value={customCategory}
                   onChangeText={setCustomCategory}
                   placeholder="Or type your own category (e.g. Gym)"
-                  placeholderTextColor="#707773"
+                  placeholderTextColor="#6b726c"
                   maxLength={50}
-                  className="mt-2 bg-cream border border-border rounded-2xl px-4 py-3 text-xs text-text-primary font-sans min-h-[44px]"
+                  className="mt-2.5 bg-cream border-[1.5px] border-primary rounded-[14px] px-3.5 py-2.5 text-sm text-primary font-londrina min-h-[44px]"
                   accessibilityLabel="Custom budget category"
                 />
               </View>
             ) : (
-              <View className="mb-4">
-                <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1">
+              <View className="mb-3.5">
+                <Text className="text-xs font-londrina-light text-text-muted mb-0.5">
                   Category
                 </Text>
-                <Text className="text-sm font-bold text-text-primary font-sans">
+                <Text className="text-[18px] font-londrina text-primary">
                   {editingBudget.category}
                 </Text>
               </View>
             )}
 
-            {/* Limit Input */}
-            <View className="mb-5">
-              <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1.5">
-                Monthly Limit Amount (₹)
+            <View className="mb-3.5">
+              <Text className="text-xs font-londrina-light text-text-muted mb-2">
+                Cycle
+              </Text>
+              <View className="flex-row gap-2">
+                {(["monthly", "weekly"] as const).map((p) => {
+                  const active = period === p;
+                  return (
+                    <TouchableOpacity
+                      key={p}
+                      onPress={() => {
+                        triggerHaptic();
+                        setPeriod(p);
+                      }}
+                      className={`flex-1 py-2.5 rounded-[14px] border-[1.5px] items-center ${
+                        active ? "bg-primary border-primary" : "bg-cream border-primary"
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text
+                        className={`text-sm font-londrina capitalize ${
+                          active ? "text-white" : "text-primary"
+                        }`}
+                      >
+                        {p}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View className="mb-4">
+              <Text className="text-xs font-londrina-light text-text-muted mb-1.5">
+                {period === "weekly" ? "Weekly" : "Monthly"} Limit Amount (₹)
               </Text>
               <TextInput
                 value={limitAmount}
                 onChangeText={(val) => setLimitAmount(val.replace(/[^0-9.]/g, ""))}
                 placeholder="e.g. 5000"
-                placeholderTextColor="#707773"
+                placeholderTextColor="#6b726c"
                 keyboardType="decimal-pad"
-                className="bg-cream border border-border rounded-2xl px-4 py-3 text-sm text-text-primary font-sans min-h-[44px]"
+                className="bg-cream border-[1.5px] border-primary rounded-[14px] px-3.5 py-2.5 text-base text-primary font-londrina min-h-[46px]"
               />
             </View>
 
@@ -505,10 +551,9 @@ export const BudgetsScreen = () => {
               variant="primary"
               size="lg"
               onPress={handleSubmit}
-              className="min-h-[48px]"
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScreenContainer>
   );

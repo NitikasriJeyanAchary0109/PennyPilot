@@ -62,6 +62,18 @@ def create_savings(
     db.add(db_savings)
     db.commit()
     db.refresh(db_savings)
+
+    db.add(
+        AuditLog(
+            user_id=current_user.user_id,
+            action="create",
+            entity_type="savings",
+            entity_id=db_savings.id,
+            performed_by=f"user_{current_user.user_id}",
+            timestamp=datetime.utcnow(),
+        )
+    )
+    db.commit()
     return db_savings
 
 
@@ -216,6 +228,17 @@ def update_savings(
     for key, value in update_data.items():
         setattr(savings_record, key, value)
 
+    db.add(
+        AuditLog(
+            user_id=current_user.user_id,
+            action="update",
+            entity_type="savings",
+            entity_id=savings_record.id,
+            performed_by=f"user_{current_user.user_id}",
+            timestamp=datetime.utcnow(),
+        )
+    )
+
     db.commit()
     db.refresh(savings_record)
     return savings_record
@@ -239,6 +262,12 @@ def delete_savings(
             status_code=status.HTTP_404_NOT_FOUND, detail="Savings record not found."
         )
 
+    if savings_record.source in ("withdrawal", "goal_reallocation", "round_up"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="System-generated savings entries (round-ups, withdrawals, reallocations) cannot be deleted directly.",
+        )
+
     if savings_record.goal_id is not None:
         goal = (
             db.query(Goal)
@@ -255,6 +284,21 @@ def delete_savings(
             )
             sync_goal_status(db, goal)
 
+    db.add(
+        AuditLog(
+            user_id=current_user.user_id,
+            action="delete",
+            entity_type="savings",
+            entity_id=savings_record.id,
+            performed_by=f"user_{current_user.user_id}",
+            timestamp=datetime.utcnow(),
+            metadata_json={
+                "amount": float(savings_record.amount),
+                "source": savings_record.source,
+                "goal_id": savings_record.goal_id,
+            },
+        )
+    )
     db.delete(savings_record)
     db.commit()
     return None

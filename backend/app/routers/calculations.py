@@ -11,9 +11,6 @@ from app.services.rule_engine import savings_velocity
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-# Round-up projections average the last few months of actual round-up deposits.
-ROUNDUP_LOOKBACK_DAYS = 90
-
 router = APIRouter(prefix="/calculations", tags=["Calculations"])
 
 
@@ -59,10 +56,11 @@ def get_goal_feasibility(
     if days_remaining <= 0:
         required_weekly_savings = remaining
     else:
-        required_weekly_savings = remaining / Decimal(days_remaining // 7 or 1)
+        weeks_remaining = max(Decimal(days_remaining) / Decimal("7"), Decimal("1"))
+        required_weekly_savings = remaining / weeks_remaining
 
     if monthly_savings > Decimal("0"):
-        weekly_rate = monthly_savings / Decimal("4.33")
+        weekly_rate = monthly_savings / (Decimal("30") / Decimal("7"))
     else:
         weekly_rate = Decimal("0.00")
 

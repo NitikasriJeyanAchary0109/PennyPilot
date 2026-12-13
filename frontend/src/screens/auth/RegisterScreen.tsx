@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
 import {
   ScreenContainer,
+  OnboardingProgressBar,
   Card,
   Input,
   Button,
@@ -33,7 +34,7 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
   };
 
   const handleRegister = async () => {
-    if (loading) return; // Enter and the button can both fire
+    if (loading) return;
     if (!name.trim() || !email.trim() || !password) {
       setErrorMsg("Please complete all fields to create your account.");
       return;
@@ -56,8 +57,6 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
       return;
     }
 
-    // Sign straight in: the navigator then moves on to onboarding, so a new
-    // student doesn't have to type the same details twice.
     try {
       await login(normalisedEmail, password);
     } catch {
@@ -67,36 +66,38 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
   };
 
   return (
-    <ScreenContainer maxWidth={440} contentContainerClassName="justify-center py-6">
-      {/* Brand Header (same as sign-in) */}
-      <View className="flex-row items-center mb-6">
-        <PennyPilotLogoIcon size={32} />
-        <View className="ml-2.5">
-          <Text className="text-xl font-bold text-primary font-sans tracking-tight">
-            Penny Pilot
-          </Text>
-          <Text className="text-xs text-text-muted font-sans font-medium">
-            Small steps. Bigger tomorrow.
-          </Text>
-        </View>
-      </View>
+    <ScreenContainer maxWidth={390} contentContainerClassName="justify-center py-4">
+      <OnboardingProgressBar progress={25} />
 
-      <Card variant="default" padding="lg" className="shadow-card-elevated">
-        <View className="mb-4">
-          <Text className="text-lg font-bold text-text-primary font-sans">
+      {/* Stitch Brand Header */}
+      <View className="flex-row items-center justify-between mb-3">
+        <View className="flex-1 pr-2">
+          <Text className="text-[28px] leading-[32px] text-primary font-londrina">
             Create your account
           </Text>
-          <Text className="text-xs text-text-secondary mt-0.5">
-            Round up everyday spending into savings goals
+          <Text className="text-[14px] text-text-muted font-londrina-light mt-0.5">
+            Student micro-savings into your goals.
           </Text>
+        </View>
+        <PennyPilotLogoIcon size={68} />
+      </View>
+
+      <Card variant="default" padding="lg">
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-[18px] font-londrina text-primary">
+            Student Profile
+          </Text>
+          <View className="px-3 py-0.5 rounded-full bg-sage-light border border-primary">
+            <Text className="text-xs font-londrina text-primary">Student Account</Text>
+          </View>
         </View>
 
         {errorMsg && (
           <View
-            className="bg-danger-light/30 border border-danger/40 p-3 rounded-card-sm mb-4"
+            className="bg-danger-light/40 border border-danger p-3 rounded-[14px] mb-3"
             accessibilityRole="alert"
           >
-            <Text className="text-danger text-xs font-medium text-center">{errorMsg}</Text>
+            <Text className="text-danger text-xs font-londrina text-center">{errorMsg}</Text>
           </View>
         )}
 
@@ -136,7 +137,7 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
             clearError();
           }}
           placeholder="Choose a password"
-          helperText={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+          helperText={`Use ${MIN_PASSWORD_LENGTH} characters or more – something you'll remember.`}
           isPassword
           autoComplete="new-password"
           required
@@ -149,11 +150,14 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
           onPress={handleRegister}
           loading={loading}
           variant="primary"
+          size="lg"
           className="mt-1"
         />
 
-        <View className="flex-row justify-center items-center mt-5">
-          <Text className="text-xs text-text-secondary">Already have an account? </Text>
+        <View className="flex-row justify-center items-center mt-4 pt-3 border-t border-border-light">
+          <Text className="text-[15px] font-londrina-light text-text-secondary">
+            Already have an account?{" "}
+          </Text>
           <TouchableOpacity
             onPress={() => {
               triggerHaptic();
@@ -163,12 +167,12 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
             accessibilityRole="button"
             accessibilityLabel="Sign in"
           >
-            <Text className="text-xs font-bold text-primary">Sign in</Text>
+            <Text className="text-[15px] font-londrina text-primary underline">Sign in</Text>
           </TouchableOpacity>
         </View>
       </Card>
 
-      <Text className="text-[11px] text-text-muted text-center mt-4 px-6 leading-relaxed">
+      <Text className="text-xs font-londrina-light text-text-muted text-center mt-3 px-4">
         Penny Pilot isn't connected to a bank and never moves real money.
       </Text>
     </ScreenContainer>

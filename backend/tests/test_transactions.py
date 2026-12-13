@@ -46,9 +46,6 @@ def override_require_student():
         db.close()
 
 
-app.dependency_overrides[get_db] = get_testing_db
-app.dependency_overrides[require_student] = override_require_student
-
 client = TestClient(app)
 
 
@@ -94,6 +91,8 @@ def setup_database():
     db.commit()
     db.close()
     yield
+    # Leave the app as found: these overrides replace authentication.
+    app.dependency_overrides.clear()
 
 
 # ----------------------------------------------------

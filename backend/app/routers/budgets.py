@@ -7,6 +7,7 @@ from app.middleware.auth_middleware import require_student
 from app.models.models import AuditLog, Budget, User
 from app.schemas.schemas import BudgetCreate, BudgetResponse, BudgetUpdate
 from app.services.ledger import calculate_spent_amount
+from app.services.rule_engine import budget_status as compute_budget_status
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -21,8 +22,16 @@ def _serialize_budget(budget: Budget, db: Session) -> dict:
         db, budget.user_id, budget.category, budget.period, start_date
     )
 
-    remaining_amount = Decimal(str(budget.limit_amount)) - spent_total
-    is_over_limit = spent_total > Decimal(str(budget.limit_amount))
+    limit_amount = Decimal(str(budget.limit_amount))
+    remaining_amount = limit_amount - spent_total
+    is_over_limit = spent_total > limit_amount
+    budget_state = compute_budget_status(limit_amount, spent_total)
+    if limit_amount > Decimal("0"):
+        raw_pct = (spent_total / limit_amount) * Decimal("100")
+        clamped_pct = min(max(raw_pct, Decimal("0")), Decimal("100"))
+        progress_percentage = round(float(clamped_pct), 1)
+    else:
+        progress_percentage = 100.0 if spent_total > Decimal("0") else 0.0
 
     def _fmt_amount(value: Decimal) -> Decimal:
         return value.quantize(Decimal("0.01"))
@@ -31,7 +40,7 @@ def _serialize_budget(budget: Budget, db: Session) -> dict:
         "id": budget.id,
         "user_id": budget.user_id,
         "category": budget.category,
-        "limit_amount": _fmt_amount(Decimal(str(budget.limit_amount))),
+        "limit_amount": _fmt_amount(limit_amount),
         "period": budget.period,
         "start_date": budget.start_date,
         "created_at": budget.created_at,
@@ -39,6 +48,8 @@ def _serialize_budget(budget: Budget, db: Session) -> dict:
         "spent_amount": _fmt_amount(spent_total),
         "remaining_amount": _fmt_amount(remaining_amount),
         "is_over_limit": is_over_limit,
+        "status": budget_state,
+        "progress_percentage": progress_percentage,
     }
 
 
