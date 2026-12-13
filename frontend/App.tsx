@@ -1,15 +1,14 @@
 import "./global.css";
 import React, { useState } from "react";
-import { View, StyleSheet, Platform, ActivityIndicator, TouchableOpacity, Text } from "react-native";
+import { View, StyleSheet, Platform, ActivityIndicator } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
+import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import {
   useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-} from "@expo-google-fonts/inter";
+  LondrinaSolid_300Light,
+  LondrinaSolid_400Regular,
+  LondrinaSolid_900Black,
+} from "@expo-google-fonts/londrina-solid";
 import { AuthProvider } from "./src/context/AuthContext";
 import ErrorBoundary from "./src/components/ErrorBoundary";
 import RootNavigator from "./src/navigation/RootNavigator";
@@ -19,11 +18,9 @@ export default function App() {
   const [showTestScreen, setShowTestScreen] = useState(false);
 
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
+    LondrinaSolid_300Light,
+    LondrinaSolid_400Regular,
+    LondrinaSolid_900Black,
   });
 
   if (!fontsLoaded && !fontError) {
@@ -35,28 +32,35 @@ export default function App() {
   }
 
   return (
-    <View style={styles.outerContainer}>
-      <View style={styles.phoneFrame}>
-        {__DEV__ && showTestScreen ? (
-          <TestStyleScreen onDismiss={() => setShowTestScreen(false)} />
-        ) : (
-          <ErrorBoundary>
-            <AuthProvider>
-              <NavigationContainer>
-                <RootNavigator />
-              </NavigationContainer>
-            </AuthProvider>
-          </ErrorBoundary>
-        )}
+    <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.safeArea}>
+      <View style={styles.outerContainer}>
+        <View style={styles.phoneFrame}>
+          {__DEV__ && showTestScreen ? (
+            <TestStyleScreen onDismiss={() => setShowTestScreen(false)} />
+          ) : (
+            <ErrorBoundary>
+              <AuthProvider>
+                <NavigationContainer>
+                  <RootNavigator />
+                </NavigationContainer>
+              </AuthProvider>
+            </ErrorBoundary>
+          )}
+        </View>
       </View>
-    </View>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
   outerContainer: {
     flex: 1,
-    backgroundColor: "#0b0f19",
+    backgroundColor: Platform.OS === "web" ? "#f0ece1" : "#fbf7ee",
     width: "100%",
     height: "100%",
     alignItems: "center",
@@ -65,21 +69,21 @@ const styles = StyleSheet.create({
   phoneFrame: {
     flex: 1,
     width: "100%",
-    maxWidth: Platform.OS === "web" ? 480 : undefined,
+    maxWidth: Platform.OS === "web" ? 390 : undefined,
     height: "100%",
-    backgroundColor: "#ffffff",
+    backgroundColor: "#fbf7ee",
     overflow: "hidden",
     position: "relative",
     ...(Platform.OS === "web"
       ? {
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 12 },
-          shadowOpacity: 0.4,
-          shadowRadius: 28,
-          elevation: 20,
+          shadowColor: "#144a32",
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.14,
+          shadowRadius: 24,
+          elevation: 16,
           borderLeftWidth: 1,
           borderRightWidth: 1,
-          borderColor: "#1E293B",
+          borderColor: "#d8e3da",
         }
       : {}),
   },

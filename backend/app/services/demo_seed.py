@@ -1,8 +1,8 @@
 """
 Demo account for local development and presentations.
 
-Creates (or tops up) a ready-to-use student: onboarding done, a savings goal, and
-the sample bank statement imported, so every screen has data on first launch.
+Creates (or tops up) a ready-to-use student: onboarding done, a savings goal, three
+budgets, this month's allowance, and the sample bank statement imported, so every screen has data on first launch.
 It goes through the real API, so round-ups, categories and budgets behave exactly
 as they do for a normal user. The statement is imported as spending history only
 (imports never create savings); a few simulated payments supply the round-ups. Idempotent: running it again adds nothing twice.
@@ -20,6 +20,10 @@ DEMO_PASSWORD = "PennyDemo#2026"
 DEMO_NAME = "Demo Student"
 SIMULATED_PAYMENTS = 3
 DEMO_GOAL = {"title": "New Laptop", "target_amount": 45000}
+# This month's allowance, so the wellness score is judged against real income.
+DEMO_INCOME = {"merchant": "Monthly allowance", "amount": 12000, "category": "Income"}
+# Round figures just above the typical month of the sample statement.
+DEMO_BUDGETS = {"Food": 6500, "Transport": 1300, "Subscriptions": 800}
 SAMPLE_STATEMENT = (
     pathlib.Path(__file__).resolve().parents[3]
     / "docs"
@@ -56,6 +60,24 @@ def seed(client) -> dict:
         headers=headers,
     )
     imported.raise_for_status()
+
+    if not any(
+        t.get("merchant") == DEMO_INCOME["merchant"] and t.get("type") == "credit"
+        for t in client.get("/api/transactions/?limit=200", headers=headers).json()
+    ):
+        client.post(
+            "/api/transactions/",
+            json={**DEMO_INCOME, "type": "credit", "apply_roundup": False},
+            headers=headers,
+        ).raise_for_status()
+
+    for category, limit in DEMO_BUDGETS.items():
+        # 409 = already there from an earlier run.
+        client.post(
+            "/api/budgets/",
+            json={"category": category, "limit_amount": limit, "period": "monthly"},
+            headers=headers,
+        )
 
     # The imported statement is history (no savings). Give the demo some real
     # round-ups by simulating a few payments — once, so re-running adds nothing.

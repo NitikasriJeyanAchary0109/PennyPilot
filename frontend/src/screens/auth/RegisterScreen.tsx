@@ -1,24 +1,25 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { ArrowRight } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAuth } from "../../hooks/useAuth";
 import {
   ScreenContainer,
+  OnboardingProgressBar,
   Card,
   Input,
   Button,
   PennyPilotLogoIcon,
 } from "../../components/ui";
 
+const MIN_PASSWORD_LENGTH = 8;
+
 export const RegisterScreen = ({ navigation }: { navigation: any }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, login } = useAuth();
 
   const triggerHaptic = () => {
     try {
@@ -28,111 +29,133 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
     }
   };
 
+  const clearError = () => {
+    if (errorMsg) setErrorMsg(null);
+  };
+
   const handleRegister = async () => {
+    if (loading) return;
     if (!name.trim() || !email.trim() || !password) {
       setErrorMsg("Please complete all fields to create your account.");
       return;
     }
-    if (password.length < 8) {
-      setErrorMsg("Password must be at least 8 characters long.");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setErrorMsg(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
       return;
     }
 
     triggerHaptic();
     setErrorMsg(null);
-    setSuccessMsg(null);
     setLoading(true);
 
+    const normalisedEmail = email.trim().toLowerCase();
     try {
-      await register(name.trim(), email.trim().toLowerCase(), password);
-      setSuccessMsg("Account created! Redirecting to login...");
-      setTimeout(() => {
-        navigation.navigate("Login");
-      }, 1500);
+      await register(name.trim(), normalisedEmail, password);
     } catch (e: any) {
       setErrorMsg(e?.message || "Registration failed. Please try again.");
-    } finally {
       setLoading(false);
+      return;
+    }
+
+    try {
+      await login(normalisedEmail, password);
+    } catch {
+      setLoading(false);
+      navigation.navigate("Login");
     }
   };
 
   return (
-    <ScreenContainer scrollable className="justify-center py-6">
-      {/* Brand & Title */}
-      <View className="items-center mb-6">
-        <View className="w-16 h-16 rounded-full bg-sage-light items-center justify-center mb-3 border border-border shadow-card">
-          <PennyPilotLogoIcon size={36} />
+    <ScreenContainer maxWidth={390} contentContainerClassName="justify-center py-4">
+      <OnboardingProgressBar progress={25} />
+
+      {/* Stitch Brand Header */}
+      <View className="flex-row items-center justify-between mb-3">
+        <View className="flex-1 pr-2">
+          <Text className="text-[28px] leading-[32px] text-primary font-londrina">
+            Create your account
+          </Text>
+          <Text className="text-[14px] text-text-muted font-londrina-light mt-0.5">
+            Student micro-savings into your goals.
+          </Text>
         </View>
-        <Text className="text-2xl font-bold text-text-primary font-sans text-center">
-          Create Account
-        </Text>
-        <Text className="text-xs text-text-muted font-sans text-center mt-1">
-          Join the automated micro-savings platform
-        </Text>
+        <PennyPilotLogoIcon size={68} />
       </View>
 
-      <Card variant="default" padding="lg" className="shadow-card max-w-md mx-auto w-full mb-6">
-        {/* Error / Success Notifications */}
+      <Card variant="default" padding="lg">
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-[18px] font-londrina text-primary">
+            Student Profile
+          </Text>
+          <View className="px-3 py-0.5 rounded-full bg-sage-light border border-primary">
+            <Text className="text-xs font-londrina text-primary">Student Account</Text>
+          </View>
+        </View>
+
         {errorMsg && (
-          <View className="bg-danger-light border border-danger/30 p-3 rounded-2xl mb-4">
-            <Text className="text-xs font-semibold text-danger font-sans text-center">
-              {errorMsg}
-            </Text>
+          <View
+            className="bg-danger-light/40 border border-danger p-3 rounded-[14px] mb-3"
+            accessibilityRole="alert"
+          >
+            <Text className="text-danger text-xs font-londrina text-center">{errorMsg}</Text>
           </View>
         )}
 
-        {successMsg && (
-          <View className="bg-sage-light border border-border p-3 rounded-2xl mb-4">
-            <Text className="text-xs font-semibold text-primary font-sans text-center">
-              {successMsg}
-            </Text>
-          </View>
-        )}
-
-        {/* Form Inputs */}
         <Input
-          label="Full Name"
+          label="Full name"
           value={name}
-          onChangeText={setName}
+          onChangeText={(val) => {
+            setName(val);
+            clearError();
+          }}
           placeholder="e.g. Priya Sharma"
           autoCapitalize="words"
-          className="mb-4"
+          autoComplete="name"
+          required
         />
 
         <Input
-          label="Campus Email Address"
+          label="Email address"
           value={email}
-          onChangeText={setEmail}
-          placeholder="e.g. priya@college.edu"
+          onChangeText={(val) => {
+            setEmail(val);
+            clearError();
+          }}
+          placeholder="name@college.edu"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="email"
-          className="mb-4"
+          required
         />
 
         <Input
           label="Password"
           value={password}
-          onChangeText={setPassword}
-          placeholder="At least 8 characters"
-          secureTextEntry
-          autoCapitalize="none"
-          className="mb-6"
+          onChangeText={(val) => {
+            setPassword(val);
+            clearError();
+          }}
+          placeholder="Choose a password"
+          helperText={`Use ${MIN_PASSWORD_LENGTH} characters or more – something you'll remember.`}
+          isPassword
+          autoComplete="new-password"
+          required
+          returnKeyType="go"
+          onSubmitEditing={handleRegister}
         />
 
-        {/* Submit Button */}
         <Button
-          title={loading ? "Creating Account..." : "Create Account"}
+          title="Create account →"
           onPress={handleRegister}
           loading={loading}
           variant="primary"
           size="lg"
-          className="mb-4"
+          className="mt-1"
         />
 
-        {/* Navigation to Login */}
-        <View className="flex-row justify-center items-center mt-2 py-2">
-          <Text className="text-xs text-text-secondary font-sans">
+        <View className="flex-row justify-center items-center mt-4 pt-3 border-t border-border-light">
+          <Text className="text-[15px] font-londrina-light text-text-secondary">
             Already have an account?{" "}
           </Text>
           <TouchableOpacity
@@ -140,14 +163,18 @@ export const RegisterScreen = ({ navigation }: { navigation: any }) => {
               triggerHaptic();
               navigation.navigate("Login");
             }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in"
           >
-            <Text className="text-xs font-bold text-primary font-sans underline">
-              Sign In
-            </Text>
+            <Text className="text-[15px] font-londrina text-primary underline">Sign in</Text>
           </TouchableOpacity>
         </View>
       </Card>
+
+      <Text className="text-xs font-londrina-light text-text-muted text-center mt-3 px-4">
+        Penny Pilot isn't connected to a bank and never moves real money.
+      </Text>
     </ScreenContainer>
   );
 };

@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, TouchableOpacity, Alert, TextInput } from "react-native";
+import { View, Text, TouchableOpacity, TextInput } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
-  ArrowLeft,
   Sparkles,
-  CheckCircle2,
-  AlertTriangle,
   Clock,
   Check,
-  Tag,
   ShieldCheck,
   RefreshCw,
   Music,
@@ -17,48 +14,44 @@ import {
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
+import { DEFAULT_CATEGORIES } from "../../constants/categories";
 import {
   ScreenContainer,
+  Header,
   Card,
   Chip,
   Button,
   Skeleton,
 } from "../../components/ui";
 
-const CATEGORIES = [
-  "Coffee",
-  "Dining",
-  "Electronics",
-  "Entertainment",
-  "Subscriptions",
-];
+const CATEGORIES = Array.from(new Set([...DEFAULT_CATEGORIES, "Electronics"]));
 
 const getSubscriptionIcon = (subName: string) => {
   const norm = subName.toLowerCase();
   if (norm.includes("spotify") || norm.includes("music")) {
     return (
-      <View className="w-9 h-9 rounded-xl bg-emerald-100 items-center justify-center mr-3 border border-emerald-200">
-        <Music size={18} color="#059669" />
+      <View className="w-9 h-9 rounded-full bg-sage-light items-center justify-center mr-3 border border-primary">
+        <Music size={17} color="#144a32" />
       </View>
     );
   }
   if (norm.includes("amazon") || norm.includes("prime") || norm.includes("shop")) {
     return (
-      <View className="w-9 h-9 rounded-xl bg-sky-100 items-center justify-center mr-3 border border-sky-200">
-        <ShoppingBag size={18} color="#0284c7" />
+      <View className="w-9 h-9 rounded-full bg-sage-tint items-center justify-center mr-3 border border-primary">
+        <ShoppingBag size={17} color="#144a32" />
       </View>
     );
   }
   if (norm.includes("netflix") || norm.includes("tv") || norm.includes("stream")) {
     return (
-      <View className="w-9 h-9 rounded-xl bg-rose-100 items-center justify-center mr-3 border border-rose-200">
-        <Tv size={18} color="#e11d48" />
+      <View className="w-9 h-9 rounded-full bg-sage-light items-center justify-center mr-3 border border-primary">
+        <Tv size={17} color="#144a32" />
       </View>
     );
   }
   return (
-    <View className="w-9 h-9 rounded-xl bg-amber-100 items-center justify-center mr-3 border border-amber-200">
-      <Zap size={18} color="#d97706" />
+    <View className="w-9 h-9 rounded-full bg-sage-tint items-center justify-center mr-3 border border-primary">
+      <Zap size={17} color="#144a32" />
     </View>
   );
 };
@@ -75,14 +68,12 @@ export const SubscriptionNegotiatorScreen = ({
   const [syncing, setSyncing] = useState(false);
   const [subsError, setSubsError] = useState<string | null>(null);
 
-  // Custom purchase form
   const [itemName, setItemName] = useState("");
   const [itemPrice, setItemPrice] = useState("");
   const [category, setCategory] = useState("Coffee");
   const [customCategory, setCustomCategory] = useState("");
   const [isCustomCategory, setIsCustomCategory] = useState(false);
 
-  // Evaluation state
   const [evalLoading, setEvalLoading] = useState(false);
   const [evalResult, setEvalResult] = useState<any>(null);
 
@@ -175,8 +166,6 @@ export const SubscriptionNegotiatorScreen = ({
         price: priceNum,
         category: cat,
         description: desc,
-        // Subscriptions tab asks "what if I stop paying this?"; the other tab
-        // asks "what if I buy this?".
         kind: activeTab === "subscriptions" ? "pause" : "purchase",
       });
       setEvalResult(res);
@@ -192,8 +181,6 @@ export const SubscriptionNegotiatorScreen = ({
     }
   };
 
-  // Penny Pilot has no connection to subscription providers, so it cannot pause
-  // anything — be explicit about that instead of pretending.
   const handleHowToPause = () => {
     triggerHaptic();
     Alert.alert(
@@ -207,35 +194,23 @@ export const SubscriptionNegotiatorScreen = ({
   };
 
   return (
-    <ScreenContainer className="pt-2 pb-8">
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center">
-          <TouchableOpacity
-            onPress={() => {
-              triggerHaptic();
-              navigation.goBack();
-            }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center mr-3 shadow-card"
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <ArrowLeft size={20} color="#144a32" />
-          </TouchableOpacity>
-          <View>
-            <Text className="text-lg font-bold text-text-primary font-sans">
-              Impulse & Subscription Evaluator
-            </Text>
-            <Text className="text-xs text-text-muted font-sans mt-0.5">
-              AI delay evaluator and subscription pauser
-            </Text>
-          </View>
-        </View>
-      </View>
+    <ScreenContainer className="pt-2">
+      <Header
+        title="Purchase Check"
+        subtitle="See budget & goal impact before spending"
+        onBack={() => {
+          triggerHaptic();
+          navigation.goBack();
+        }}
+        backLabel="Back"
+        showLogo
+        logoSize={60}
+        showNotification={false}
+        className="mb-2"
+      />
 
       {/* Mode Switcher Tabs */}
-      <View className="flex-row bg-cream p-1 rounded-2xl border border-border justify-center mb-4">
+      <View className="flex-row bg-sage-tint p-1 rounded-[16px] border-[1.5px] border-primary mb-3.5">
         <TouchableOpacity
           onPress={() => {
             triggerHaptic();
@@ -243,23 +218,19 @@ export const SubscriptionNegotiatorScreen = ({
             setEvalResult(null);
           }}
           activeOpacity={0.8}
-          className={`flex-1 py-2.5 px-3 rounded-xl items-center flex-row justify-center min-h-[44px] ${
-            activeTab === "subscriptions"
-              ? "bg-white shadow-button border border-border/40"
-              : ""
+          className={`flex-1 py-2 px-3 rounded-[12px] items-center flex-row justify-center min-h-[42px] ${
+            activeTab === "subscriptions" ? "bg-primary" : ""
           }`}
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "subscriptions" }}
         >
           <ShieldCheck
-            size={15}
-            color={activeTab === "subscriptions" ? "#144a32" : "#666e69"}
+            size={14}
+            color={activeTab === "subscriptions" ? "#ffffff" : "#355f4d"}
           />
           <Text
-            className={`text-xs ml-1.5 font-sans ${
-              activeTab === "subscriptions"
-                ? "font-bold text-primary"
-                : "font-semibold text-text-muted"
+            className={`text-sm ml-1.5 font-londrina ${
+              activeTab === "subscriptions" ? "text-white" : "text-text-secondary"
             }`}
           >
             Subscription Pause
@@ -273,23 +244,19 @@ export const SubscriptionNegotiatorScreen = ({
             setEvalResult(null);
           }}
           activeOpacity={0.8}
-          className={`flex-1 py-2.5 px-3 rounded-xl items-center flex-row justify-center min-h-[44px] ${
-            activeTab === "custom"
-              ? "bg-white shadow-button border border-border/40"
-              : ""
+          className={`flex-1 py-2 px-3 rounded-[12px] items-center flex-row justify-center min-h-[42px] ${
+            activeTab === "custom" ? "bg-primary" : ""
           }`}
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "custom" }}
         >
           <Sparkles
-            size={15}
-            color={activeTab === "custom" ? "#144a32" : "#666e69"}
+            size={14}
+            color={activeTab === "custom" ? "#ffffff" : "#355f4d"}
           />
           <Text
-            className={`text-xs ml-1.5 font-sans ${
-              activeTab === "custom"
-                ? "font-bold text-primary"
-                : "font-semibold text-text-muted"
+            className={`text-sm ml-1.5 font-londrina ${
+              activeTab === "custom" ? "text-white" : "text-text-secondary"
             }`}
           >
             Custom Purchase
@@ -297,67 +264,60 @@ export const SubscriptionNegotiatorScreen = ({
         </TouchableOpacity>
       </View>
 
-      {/* Tab 1: Subscriptions */}
       {activeTab === "subscriptions" ? (
-        <Card variant="default" padding="md" className="shadow-card mb-4 p-5">
-          <View className="flex-row items-center justify-between mb-1.5 px-0.5">
-            <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans">
-              Active Subscriptions
+        <Card variant="default" padding="md" className="mb-3.5">
+          <View className="flex-row items-center justify-between mb-1">
+            <Text className="text-[19px] font-londrina text-primary">
+              Recurring Subscriptions
             </Text>
-            <View className="flex-row items-center bg-primary-tint/70 px-2 py-0.5 rounded-full">
-              <Text className="text-[10px] font-semibold text-primary font-sans">
+            <View className="bg-sage-light border border-primary px-2.5 py-0.5 rounded-full">
+              <Text className="text-xs font-londrina text-primary">
                 From your transactions
               </Text>
             </View>
           </View>
 
-          <Text className="text-xs text-text-secondary font-sans mb-3.5 leading-relaxed px-0.5">
+          <Text className="text-xs text-text-muted font-londrina-light mb-3">
             Select a subscription to see how much sooner you'd reach your goal if you saved that money instead.
           </Text>
 
-          {/* Sync API Section */}
-          <View className="flex-row items-center justify-between bg-cream/70 p-2.5 rounded-2xl border border-border/60 mb-3.5">
+          <View className="flex-row items-center justify-between bg-sage-tint p-2.5 rounded-[14px] border border-primary/40 mb-3">
             <View className="flex-1 pr-2">
-              <Text className="text-xs font-semibold text-text-primary font-sans">
+              <Text className="text-xs font-londrina text-primary">
                 Detected from payments you've logged or imported
               </Text>
-              <Text className="text-[10px] text-text-muted font-sans">
+              <Text className="text-xs text-text-muted font-londrina-light">
                 Penny Pilot isn't connected to your bank or UPI
               </Text>
             </View>
             <TouchableOpacity
               onPress={handleSyncSubscriptions}
               disabled={syncing}
-              className="py-1.5 px-3 rounded-xl bg-white border border-primary/40 flex-row items-center shadow-button active:opacity-70"
+              className="py-1.5 px-3 rounded-full bg-surface border-[1.5px] border-primary flex-row items-center"
             >
-              <RefreshCw
-                size={12}
-                color="#144a32"
-                className={syncing ? "animate-spin mr-1.5" : "mr-1.5"}
-              />
-              <Text className="text-[11px] font-bold text-primary font-sans">
+              <RefreshCw size={12} color="#144a32" />
+              <Text className="text-xs font-londrina text-primary ml-1.5">
                 {syncing ? "Scanning..." : "Rescan"}
               </Text>
             </TouchableOpacity>
           </View>
 
           {loadingSubs ? (
-            <View className="space-y-2 py-2">
-              <Skeleton width="100%" height={64} className="rounded-2xl mb-2" />
-              <Skeleton width="100%" height={64} className="rounded-2xl mb-2" />
-              <Skeleton width="100%" height={64} className="rounded-2xl" />
+            <View className="gap-2 py-2">
+              <Skeleton width="100%" height={60} className="rounded-[14px]" />
+              <Skeleton width="100%" height={60} className="rounded-[14px]" />
+              <Skeleton width="100%" height={60} className="rounded-[14px]" />
             </View>
           ) : subsError ? (
-            <Text className="text-xs text-danger text-center py-4 font-sans">
+            <Text className="text-xs text-danger text-center py-3 font-londrina">
               {subsError}
             </Text>
           ) : subscriptions.length === 0 ? (
-            <Text className="text-xs text-text-muted italic text-center py-4 font-sans">
-              No subscriptions found in your transactions yet. Log or import a payment
-              (for example Netflix or Spotify) and tap Rescan.
+            <Text className="text-xs text-text-muted text-center py-3 font-londrina-light">
+              No subscriptions found in your transactions yet. Log or import a payment (for example Netflix or Spotify) and tap Rescan.
             </Text>
           ) : (
-            <View className="space-y-2 mb-2">
+            <View className="gap-2 mb-3">
               {subscriptions.map((sub) => {
                 const isSelected = selectedSub?.id === sub.id;
                 return (
@@ -369,10 +329,10 @@ export const SubscriptionNegotiatorScreen = ({
                       setEvalResult(null);
                     }}
                     activeOpacity={0.8}
-                    className={`p-3.5 rounded-2xl border min-h-[62px] mb-2.5 ${
+                    className={`p-3 rounded-[14px] border-[1.5px] ${
                       isSelected
-                        ? "bg-sage-light/80 border-primary shadow-sm"
-                        : "bg-surface-cream border-border"
+                        ? "bg-sage-light border-primary"
+                        : "bg-cream border-primary/40"
                     }`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isSelected }}
@@ -382,39 +342,33 @@ export const SubscriptionNegotiatorScreen = ({
                         {getSubscriptionIcon(sub.name)}
                         <View className="flex-1">
                           <View className="flex-row items-center flex-wrap">
-                            <Text
-                              className={`text-sm font-sans ${
-                                isSelected
-                                  ? "font-bold text-primary"
-                                  : "font-semibold text-text-primary"
-                              }`}
-                            >
+                            <Text className="text-[16px] font-londrina text-primary">
                               {sub.name}
                             </Text>
                             {sub.auto_tracked && (
-                              <View className="ml-1.5 bg-primary/10 px-1.5 py-0.5 rounded-md">
-                                <Text className="text-[9px] font-bold text-primary font-sans">
+                              <View className="ml-1.5 bg-surface border border-primary/50 px-2 py-0.5 rounded-full">
+                                <Text className="text-xs font-londrina text-primary">
                                   Tracked
                                 </Text>
                               </View>
                             )}
                           </View>
-                          <Text className="text-[11px] text-text-muted font-sans mt-0.5">
-                            {sub.billing_date ? `Last charged ${sub.billing_date}` : "Monthly billing"} • ≈ ₹{formatINR(sub.annual_cost)}/yr if monthly
+                          <Text className="text-xs text-text-muted font-londrina-light mt-0.5">
+                            {sub.billing_date ? `Last charged ${sub.billing_date}` : "Monthly billing"} • ≈ ₹{formatINR(sub.annual_cost)}/yr
                           </Text>
                         </View>
                       </View>
 
                       <View className="items-end pl-1">
-                        <Text className="text-sm font-bold text-text-primary font-sans">
+                        <Text className="text-[15px] font-londrina text-primary">
                           ₹{formatINR(sub.amount)}
-                          <Text className="text-[10px] text-text-muted font-normal">
+                          <Text className="text-xs text-text-muted font-londrina-light">
                             /mo
                           </Text>
                         </Text>
                         <View
                           className={`w-5 h-5 rounded-full items-center justify-center mt-1 ${
-                            isSelected ? "bg-primary" : "border border-border bg-white"
+                            isSelected ? "bg-primary" : "border border-primary bg-surface"
                           }`}
                         >
                           {isSelected && <Check size={11} color="#ffffff" />}
@@ -434,54 +388,52 @@ export const SubscriptionNegotiatorScreen = ({
             onPress={handleEvaluate}
             loading={evalLoading}
             disabled={evalLoading || !selectedSub}
-            className="mt-3 min-h-[48px]"
           />
         </Card>
       ) : (
-        /* Tab 2: Custom Purchase */
-        <Card variant="default" padding="md" className="shadow-card mb-4 p-5">
-          <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1 px-0.5">
+        <Card variant="default" padding="md" className="mb-3.5">
+          <Text className="text-[19px] font-londrina text-primary mb-0.5">
             Evaluate a Desired Purchase
           </Text>
-          <Text className="text-xs text-text-secondary font-sans mb-3.5 leading-relaxed px-0.5">
-            Thinking of buying something non-essential? Penny Pilot checks it against your budget and how it would affect your goal.
+          <Text className="text-xs text-text-muted font-londrina-light mb-3">
+            Thinking of buying something non-essential? Penny Pilot checks it against your budget and goal pace.
           </Text>
 
           <View className="mb-3">
-            <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1.5 ml-1">
+            <Text className="text-xs font-londrina-light text-text-secondary mb-1 ml-0.5">
               Item Name
             </Text>
             <TextInput
               value={itemName}
               onChangeText={setItemName}
               placeholder="e.g. Wireless Noise-Cancelling Headphones"
-              placeholderTextColor="#707773"
-              className="bg-cream border border-border rounded-2xl px-4 py-3 text-xs text-text-primary font-sans min-h-[44px]"
+              placeholderTextColor="#6b726c"
+              className="bg-cream border-[1.5px] border-primary rounded-[14px] px-3.5 py-2.5 text-sm text-primary font-londrina min-h-[44px]"
             />
           </View>
 
           <View className="mb-3">
-            <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1.5 ml-1">
+            <Text className="text-xs font-londrina-light text-text-secondary mb-1 ml-0.5">
               Estimated Price (₹)
             </Text>
             <TextInput
               value={itemPrice}
               onChangeText={(val) => setItemPrice(val.replace(/[^0-9.]/g, ""))}
               placeholder="e.g. 2499"
-              placeholderTextColor="#707773"
+              placeholderTextColor="#6b726c"
               keyboardType="decimal-pad"
-              className="bg-cream border border-border rounded-2xl px-4 py-3 text-xs text-text-primary font-sans min-h-[44px]"
+              className="bg-cream border-[1.5px] border-primary rounded-[14px] px-3.5 py-2.5 text-sm text-primary font-londrina min-h-[44px]"
             />
           </View>
 
-          <View className="mb-4">
-            <View className="flex-row items-center justify-between mb-2 px-0.5">
-              <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans">
+          <View className="mb-3.5">
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-xs font-londrina-light text-text-secondary">
                 Category
               </Text>
-              <View className="flex-row items-center bg-primary-tint/70 px-2 py-0.5 rounded-full">
-                <Text className="text-[10px] font-semibold text-primary font-sans">
-                  ✍️ Or type custom category
+              <View className="bg-sage-tint border border-primary/40 px-2.5 py-0.5 rounded-full">
+                <Text className="text-xs font-londrina text-primary">
+                  Or type custom category
                 </Text>
               </View>
             </View>
@@ -497,17 +449,13 @@ export const SubscriptionNegotiatorScreen = ({
                       setIsCustomCategory(false);
                       setCategory(cat);
                     }}
-                    className={`px-3 py-2 rounded-xl border mb-1.5 ${
-                      isSelected
-                        ? "bg-primary border-primary shadow-button"
-                        : "bg-cream border-border"
+                    className={`px-3 py-1.5 rounded-full border-[1.5px] ${
+                      isSelected ? "bg-primary border-primary" : "bg-surface border-primary"
                     }`}
                   >
                     <Text
-                      className={`text-xs font-sans ${
-                        isSelected
-                          ? "font-bold text-white"
-                          : "font-semibold text-text-secondary"
+                      className={`text-xs font-londrina ${
+                        isSelected ? "text-white" : "text-primary"
                       }`}
                     >
                       {cat}
@@ -523,17 +471,13 @@ export const SubscriptionNegotiatorScreen = ({
                     setCategory(customCategory.trim());
                   }
                 }}
-                className={`px-3 py-2 rounded-xl border mb-1.5 ${
-                  isCustomCategory
-                    ? "bg-primary border-primary shadow-button"
-                    : "bg-cream border-border"
+                className={`px-3 py-1.5 rounded-full border-[1.5px] ${
+                  isCustomCategory ? "bg-primary border-primary" : "bg-sage-tint border-primary"
                 }`}
               >
                 <Text
-                  className={`text-xs font-sans ${
-                    isCustomCategory
-                      ? "font-bold text-white"
-                      : "font-semibold text-text-secondary"
+                  className={`text-xs font-londrina ${
+                    isCustomCategory ? "text-white" : "text-primary"
                   }`}
                 >
                   + Custom
@@ -542,24 +486,20 @@ export const SubscriptionNegotiatorScreen = ({
             </View>
 
             {isCustomCategory && (
-              <View className="mt-2 bg-cream rounded-xl border border-primary/40 px-3.5 py-1">
+              <View className="mt-2 bg-cream rounded-[14px] border-[1.5px] border-primary px-3.5 py-1">
                 <TextInput
                   placeholder="Type custom category (e.g. Subscriptions, Streaming)"
-                  placeholderTextColor="#707773"
+                  placeholderTextColor="#6b726c"
                   value={customCategory}
                   onChangeText={(val) => {
                     setCustomCategory(val);
                     setCategory(val.trim() || "Other");
                   }}
-                  className="font-sans text-xs text-text py-2"
+                  className="font-londrina text-sm text-primary py-2"
                   autoFocus
                 />
               </View>
             )}
-
-            <Text className="text-[11px] text-text-muted font-sans mt-2 px-0.5">
-              💡 Tip: Select a quick preset or tap + Custom to type any category directly.
-            </Text>
           </View>
 
           <Button
@@ -569,18 +509,16 @@ export const SubscriptionNegotiatorScreen = ({
             onPress={handleEvaluate}
             loading={evalLoading}
             disabled={evalLoading || !itemName || !itemPrice}
-            className="mt-2 min-h-[48px]"
           />
         </Card>
       )}
 
-      {/* AI Evaluation Result Card */}
       {evalResult && (
-        <Card variant="peach" padding="md" className="shadow-card mb-4">
-          <View className="flex-row items-center justify-between mb-2 pb-2 border-b border-border/40">
+        <Card variant="sage" padding="md" className="mb-3">
+          <View className="flex-row items-center justify-between mb-2 pb-2 border-b border-primary/20">
             <View className="flex-row items-center">
-              <Sparkles size={16} color="#856529" className="mr-1.5" />
-              <Text className="text-xs font-bold text-text-primary font-sans ml-1">
+              <Sparkles size={15} color="#144a32" />
+              <Text className="text-[16px] font-londrina text-primary ml-1.5">
                 AI Recommendation
               </Text>
             </View>
@@ -607,19 +545,19 @@ export const SubscriptionNegotiatorScreen = ({
             />
           </View>
 
-          <Text className="text-xs text-text-primary font-sans leading-relaxed mb-3">
+          <Text className="text-sm text-primary font-londrina-light leading-snug mb-3">
             "{evalResult.advice}"
           </Text>
 
           {evalResult.goal_impact && (
-            <View className="bg-white/80 p-3 rounded-xl border border-border/60 mb-3">
+            <View className="bg-surface p-3 rounded-[14px] border border-primary mb-3">
               <View className="flex-row items-center mb-1">
-                <Clock size={13} color="#144a32" className="mr-1.5" />
-                <Text className="text-xs font-bold text-primary font-sans ml-1">
+                <Clock size={13} color="#144a32" />
+                <Text className="text-xs font-londrina text-primary ml-1.5">
                   Goal Timeline Impact
                 </Text>
               </View>
-              <Text className="text-xs text-text-secondary font-sans leading-relaxed">
+              <Text className="text-xs text-text-secondary font-londrina-light leading-snug">
                 {evalResult.goal_impact}
               </Text>
             </View>
@@ -628,10 +566,9 @@ export const SubscriptionNegotiatorScreen = ({
           {activeTab === "subscriptions" && selectedSub && (
             <Button
               title={`How to pause ${selectedSub.name}`}
-              variant="nudge"
+              variant="secondary"
               size="md"
               onPress={handleHowToPause}
-              className="mt-1"
             />
           )}
         </Card>

@@ -48,7 +48,7 @@ _MAX_BUDGETS = 5  # budget count cap to keep prompt short
 
 
 # ===========================================================================
-# Pydantic schemas (local — extend global schemas.py when Member 1 is ready)
+# Pydantic schemas (local to this router)
 # ===========================================================================
 
 

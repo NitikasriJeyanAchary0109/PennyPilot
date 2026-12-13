@@ -1,49 +1,56 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Alert, TextInput } from "react-native";
-import {
-  ArrowLeft,
-  Target,
-  Sparkles,
-  Lightbulb,
-  Check,
-  ChevronRight,
-} from "lucide-react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert } from "../../utils/dialogs";
+import { Lightbulb } from "lucide-react-native";
 import { useAuth } from "../../hooks/useAuth";
 import { apiService, getErrorMessage } from "../../services/api";
-import { ScreenContainer } from "../../components/ui/ScreenContainer";
-import { Card } from "../../components/ui/Card";
-import { Button } from "../../components/ui/Button";
+import {
+  ScreenContainer,
+  OnboardingProgressBar,
+  Header,
+  Card,
+  Button,
+  Input,
+  ProgressBar,
+  PennyPilotLogoIcon,
+  JarMilestoneStageIcon,
+} from "../../components/ui";
 
 const QUICK_GOAL_TEMPLATES = [
-  { name: "💻 Tech & Laptop", target: 50000 },
-  { name: "✈️ Semester Trip", target: 20000 },
-  { name: "🛡️ Safety Cushion", target: 15000 },
-  { name: "📚 Books & Courseware", target: 8000 },
+  { emoji: "💻", title: "New laptop" },
+  { emoji: "✈️", title: "Semester trip" },
+  { emoji: "🛡️", title: "Emergency fund" },
+  { emoji: "📚", title: "Books & courses" },
 ];
 
 export default function CreateGoalScreen({ navigation }: { navigation: any }) {
   const { completeOnboarding, hasCompletedOnboarding } = useAuth();
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
+  const [deadline, setDeadline] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const applyTemplate = (templateName: string, templateTarget: number) => {
-    setName(templateName);
-    setTarget(templateTarget.toString());
-  };
 
   const handleCreateGoal = async () => {
     const targetAmount = Number(target.replace(/,/g, ""));
     if (!name.trim()) {
-      Alert.alert("Goal Name Required", "Please name your savings goal.");
+      Alert.alert("Goal name required", "Please name your savings goal.");
       return;
     }
     if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
-      Alert.alert(
-        "Target Amount Required",
-        "Please enter a target amount in Rupees greater than ₹0."
-      );
+      Alert.alert("Target amount required", "Enter a target amount greater than ₹0.");
       return;
+    }
+    const trimmedDeadline = deadline.trim();
+    if (trimmedDeadline && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedDeadline)) {
+      Alert.alert("Invalid date", "Use YYYY-MM-DD for the target date, or leave it blank.");
+      return;
+    }
+    if (trimmedDeadline) {
+      const parsed = new Date(`${trimmedDeadline}T23:59:59`);
+      if (isNaN(parsed.getTime()) || parsed <= new Date()) {
+        Alert.alert("Date must be in the future", "Choose a future target date or leave it blank.");
+        return;
+      }
     }
 
     setSaving(true);
@@ -51,16 +58,16 @@ export default function CreateGoalScreen({ navigation }: { navigation: any }) {
       await apiService.createGoal({
         goal_name: name.trim(),
         target: targetAmount,
+        deadline: trimmedDeadline || undefined,
       });
       if (hasCompletedOnboarding) {
-        // Created from the Goals tab: return to it (it refreshes on focus).
         navigation.goBack();
       } else {
         await completeOnboarding();
       }
     } catch (error: any) {
       Alert.alert(
-        "Could Not Create Goal",
+        "Couldn't create the goal",
         getErrorMessage(error, "Please check your inputs and try again.")
       );
     } finally {
@@ -68,154 +75,144 @@ export default function CreateGoalScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const submitTitle = hasCompletedOnboarding ? "Create goal" : "Create goal and finish setup";
+  const parsedPreview = Number(target.replace(/,/g, ""));
+  const formattedTargetPreview =
+    Number.isFinite(parsedPreview) && parsedPreview > 0
+      ? new Intl.NumberFormat("en-IN").format(parsedPreview)
+      : "10,000";
+
   return (
-    <ScreenContainer scrollable={true} className="py-2">
-      {/* Header */}
-      <View className="flex-row items-center py-3 mb-2">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          className="p-2 -ml-2 mr-2 rounded-full active:bg-surface-cream"
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={22} color="#144a32" />
-        </TouchableOpacity>
-        <Text className="font-sans font-bold text-lg text-primary">
-          {hasCompletedOnboarding ? "New Savings Goal" : "Step 2: Set First Goal"}
-        </Text>
-      </View>
+    <ScreenContainer maxWidth={390} className="py-3">
+      {!hasCompletedOnboarding && <OnboardingProgressBar progress={90} />}
 
-      {/* Intro Hero */}
-      <View className="items-center mb-6 pt-2">
-        <View className="w-14 h-14 rounded-full bg-primary-tint items-center justify-center mb-3">
-          <Target size={28} color="#144a32" />
-        </View>
-        <Text className="font-sans font-extrabold text-2xl text-text text-center tracking-tight">
-          What are you saving for?
-        </Text>
-        <Text className="mt-2 text-center font-sans text-sm text-text-secondary leading-relaxed max-w-[310px]">
-          Give your savings purpose. Spare change and micro-deposits will automatically route toward this target.
-        </Text>
-      </View>
+      <Header
+        title={hasCompletedOnboarding ? "New savings goal" : "Let's plant your first goal"}
+        subtitle="Round-ups from purchases grow this jar, or you can add money anytime."
+        onBack={() => navigation.goBack()}
+        backLabel="Back"
+        showLogo
+        logoSize={64}
+        showNotification={false}
+        className="mb-3"
+      />
 
-      {/* Quick Templates */}
-      <View className="mb-5">
-        <View className="flex-row items-center justify-between mb-2.5">
-          <Text className="font-sans font-semibold text-xs text-text-secondary uppercase tracking-wider">
-            Popular Student Goals
+      {/* Plant Your First Goal Preview Card */}
+      <Card variant="default" padding="md" className="mb-3.5 items-center">
+        <PennyPilotLogoIcon size={72} />
+        <Text className="text-[14px] font-londrina-light text-text-muted mt-1 mb-2">
+          Your jar fills as you spend
+        </Text>
+        <ProgressBar progress={4} height={9} trackColor="bg-sage-tint" fillColor="bg-primary" />
+        <View className="w-full flex-row justify-between items-center mt-1.5">
+          <Text className="text-sm font-londrina text-primary">₹0.00 saved</Text>
+          <Text className="text-sm font-londrina-light text-text-muted">
+            of ₹{formattedTargetPreview}
           </Text>
-          <View className="flex-row items-center bg-primary-tint/70 px-2.5 py-0.5 rounded-full">
-            <Text className="text-[10px] font-semibold text-primary font-sans">
-              ✍️ Or type custom goal
-            </Text>
-          </View>
         </View>
+      </Card>
+
+      {/* Quick picks */}
+      <View className="mb-3.5">
+        <Text className="font-londrina text-[16px] text-primary mb-2">
+          Quick picks
+        </Text>
         <View className="flex-row flex-wrap gap-2">
           {QUICK_GOAL_TEMPLATES.map((tmpl) => {
-            const isMatch = name === tmpl.name;
+            const isMatch = name === tmpl.title;
             return (
               <TouchableOpacity
-                key={tmpl.name}
-                onPress={() => applyTemplate(tmpl.name, tmpl.target)}
+                key={tmpl.title}
+                onPress={() => {
+                  setName(tmpl.title);
+                }}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`Template: ${tmpl.name}, ₹${tmpl.target.toLocaleString("en-IN")}`}
-                className={`py-2 px-3.5 rounded-full border transition-all ${
-                  isMatch
-                    ? "bg-primary border-primary shadow-sm"
-                    : "bg-surface border-border active:bg-surface-cream"
+                accessibilityState={{ selected: isMatch }}
+                accessibilityLabel={tmpl.title}
+                className={`py-2 px-3 rounded-[14px] border-[1.5px] ${
+                  isMatch ? "bg-primary border-primary" : "bg-sage-tint border-primary"
                 }`}
               >
                 <Text
-                  className={`font-sans text-xs ${
-                    isMatch ? "text-white font-bold" : "text-text font-medium"
+                  className={`font-londrina text-xs ${
+                    isMatch ? "text-white" : "text-primary"
                   }`}
                 >
-                  {tmpl.name}
+                  {tmpl.emoji} {tmpl.title}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
-        <Text className="text-[11px] text-text-muted font-sans mt-2">
-          💡 You can choose a preset above or directly type any custom goal name and amount below.
-        </Text>
       </View>
 
-      {/* Form Card */}
-      <Card variant="default" className="p-5 mb-5">
-        {/* Goal Name Input */}
-        <View className="mb-4">
-          <Text className="font-sans font-semibold text-xs text-text mb-1.5">
-            Goal Name
-          </Text>
-          <View className="bg-surface-cream rounded-input border border-border px-3.5 py-1">
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Next Semester Rent or Laptop"
-              placeholderTextColor="#707773"
-              className="font-sans text-sm text-text py-2.5"
-              accessibilityLabel="Goal name"
-            />
-          </View>
-        </View>
-
-        {/* Target Amount Input */}
-        <View className="mb-2">
-          <Text className="font-sans font-semibold text-xs text-text mb-1.5">
-            Target Amount (₹)
-          </Text>
-          <View className="flex-row items-center bg-surface-cream rounded-input border border-border px-4 py-2">
-            <Text className="font-sans font-extrabold text-2xl text-primary mr-2">
-              ₹
-            </Text>
-            <TextInput
-              value={target}
-              onChangeText={(val) => setTarget(val.replace(/[^0-9]/g, ""))}
-              keyboardType="number-pad"
-              placeholder="10000"
-              placeholderTextColor="#707773"
-              className="flex-1 font-sans font-bold text-xl text-text py-1.5"
-              accessibilityLabel="Target amount in Rupees"
-            />
-          </View>
-        </View>
-      </Card>
-
-      {/* Motivational Note */}
-      <Card variant="cream" className="p-4 mb-6 flex-row items-start">
-        <Lightbulb size={20} color="#856529" className="mt-0.5 mr-3" />
-        <View className="flex-1">
-          <Text className="font-sans font-semibold text-xs text-text">
-            Start small, build momentum
-          </Text>
-          <Text className="mt-0.5 font-sans text-[11px] text-text-secondary leading-relaxed">
-            You can adjust this target, pause deposits, or create additional custom goals anytime from the Goals tab.
-          </Text>
-        </View>
-      </Card>
-
-      {/* Submit Button */}
-      <View className="w-full mb-6">
-        <Button
-          title={
-            saving
-              ? "Creating Your Goal…"
-              : hasCompletedOnboarding
-              ? "Create Goal"
-              : "Complete Setup & Launch"
-          }
-          onPress={handleCreateGoal}
-          loading={saving}
-          disabled={saving}
-          variant="primary"
-          size="lg"
-          accessibilityLabel="Complete Setup and Launch Penny Pilot"
+      {/* Form */}
+      <Card variant="default" padding="md" className="mb-3.5">
+        <Input
+          label="Goal name"
+          value={name}
+          onChangeText={setName}
+          placeholder="e.g. Next semester's rent"
+          required
         />
-      </View>
+        <Input
+          label="Target amount"
+          value={target}
+          onChangeText={(val) => setTarget(val.replace(/[^0-9]/g, ""))}
+          keyboardType="number-pad"
+          placeholder="10000"
+          leftIcon={<Text className="font-londrina text-lg text-primary">₹</Text>}
+          accessibilityLabel="Target amount in Rupees"
+          required
+        />
+        <Input
+          label="Target date (optional)"
+          value={deadline}
+          onChangeText={setDeadline}
+          placeholder="YYYY-MM-DD"
+          helperText="Optional. Add a date so Penny Pilot can tell if you're on track."
+          autoCapitalize="none"
+          containerClassName="mb-0"
+        />
+      </Card>
+
+      {/* Jar Milestone Strip matching Plant Your First Goal */}
+      <Card variant="default" padding="sm" className="mb-3.5">
+        <View className="flex-row justify-around items-center">
+          {(["Start", "25%", "60%", "Full jar"] as const).map((label, idx) => (
+            <View key={label} className="items-center">
+              <View
+                className={`w-10 h-10 rounded-full items-center justify-center border ${
+                  idx === 0 ? "bg-sage-light border-primary" : "bg-sage-tint border-primary/40"
+                }`}
+              >
+                <JarMilestoneStageIcon stage={idx as 0 | 1 | 2 | 3} size={32} />
+              </View>
+              <Text className="text-xs font-londrina-light text-text-secondary mt-1">
+                {label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      <Card variant="sage" padding="sm" className="mb-4 flex-row items-start">
+        <Lightbulb size={16} color="#144a32" />
+        <Text className="flex-1 ml-2.5 font-londrina-light text-xs text-primary leading-snug">
+          You can rename it, change the target or delete it later from the Goals tab. Money already
+          saved is never lost: deleting a goal moves it back to general savings.
+        </Text>
+      </Card>
+
+      <Button
+        title={saving ? "Creating your goal…" : submitTitle}
+        onPress={handleCreateGoal}
+        loading={saving}
+        disabled={saving}
+        variant="primary"
+        size="lg"
+      />
     </ScreenContainer>
   );
 }

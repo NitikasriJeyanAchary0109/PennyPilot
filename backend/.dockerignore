@@ -1,0 +1,27 @@
+# Keep secrets, local databases and dev tooling out of the image: `COPY . /app`
+# would otherwise bake them into a layer anyone with the image can read.
+.env
+.env.*
+!.env.example
+
+*.db
+*.sqlite
+*.sqlite3
+
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+tests/
+requirements-dev.txt
+.DS_Store
+Dockerfile
+.dockerignore

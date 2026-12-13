@@ -8,6 +8,14 @@ export interface CardProps extends ViewProps {
   children: React.ReactNode;
 }
 
+const STITCH_CARD_SHADOW = {
+  shadowColor: "#000000",
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.14,
+  shadowRadius: 2,
+  elevation: 2,
+};
+
 export const Card: React.FC<CardProps> = ({
   variant = "default",
   padding = "md",
@@ -16,37 +24,36 @@ export const Card: React.FC<CardProps> = ({
   style,
   ...rest
 }) => {
-  let baseStyles = "rounded-card overflow-hidden ";
+  let baseStyles = "rounded-[18px] border-[1.5px] border-primary overflow-hidden ";
 
-  // Variant styling
   if (variant === "elevated") {
-    baseStyles += "bg-surface border border-border shadow-card-elevated ";
-  } else if (variant === "nudge" || variant === "peach") {
-    baseStyles += "bg-nudge-peach border border-nudge-border shadow-nudge ";
-  } else if (variant === "sage") {
-    baseStyles += "bg-sage-light border border-[#d9e6d0] shadow-card ";
+    baseStyles += "bg-surface ";
+  } else if (variant === "nudge" || variant === "peach" || variant === "sage") {
+    baseStyles += "bg-sage-light ";
   } else if (variant === "cream") {
-    baseStyles += "bg-surface-cream border border-border/80 shadow-card ";
+    baseStyles += "bg-sage-tint ";
   } else if (variant === "forest") {
-    baseStyles += "bg-primary border border-primary shadow-card ";
+    baseStyles += "bg-primary ";
   } else {
-    // default
-    baseStyles += "bg-surface border border-border shadow-card ";
+    baseStyles += "bg-surface ";
   }
 
-  // Padding
   if (padding === "none") {
     baseStyles += "p-0 ";
   } else if (padding === "sm") {
     baseStyles += "p-3 ";
   } else if (padding === "lg") {
-    baseStyles += "p-6 ";
+    baseStyles += "p-4 ";
   } else {
-    baseStyles += "p-5 "; // 20px comfortable padding
+    baseStyles += "p-3.5 ";
   }
 
   return (
-    <View className={`${baseStyles} ${className}`} style={style} {...rest}>
+    <View
+      className={`${baseStyles} ${className}`}
+      style={[STITCH_CARD_SHADOW, style]}
+      {...rest}
+    >
       {children}
     </View>
   );

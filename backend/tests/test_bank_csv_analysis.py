@@ -10,7 +10,7 @@ from app.models.models import Goal, Notification, Savings, Transaction
 from app.services.bank_sim import pick_simulated_purchase
 from app.services.categorizer import categorize, clean_narration
 from app.services.csv_parser import parse_transactions_csv
-from app.services.rule_engine import spending_profile
+from app.services.spending_profile import spending_profile
 
 SAMPLE = (
     pathlib.Path(__file__).resolve().parents[2]
@@ -316,3 +316,44 @@ def test_simulation_can_be_switched_off(client, headers, monkeypatch):
 
     monkeypatch.setattr(settings, "BANK_SIMULATION_ENABLED", False)
     assert client.post("/api/bank/simulate", headers=headers).status_code == 404
+
+
+def test_a_month_that_has_just_started_does_not_drag_the_averages_down():
+    def row(month, day, amount, kind="debit"):
+        return {
+            "date": datetime.datetime(2026, month, day, 12, 0),
+            "amount": Decimal(amount),
+            "type": kind,
+            "category": "Food",
+            "merchant": "Mess",
+        }
+
+    history = [row(8, 5, "1000"), row(9, 5, "1000"), row(10, 5, "1000")]
+    november = [row(11, 2, "12000", "credit")]  # only this month's allowance so far
+
+    without_rule = spending_profile(history + november)
+    assert without_rule["months_covered"] == 4
+    assert without_rule["average_monthly_spend"] == Decimal("750.00")  # deflated
+
+    today = datetime.date(2026, 11, 10)
+    profile = spending_profile(history + november, today=today)
+    assert profile["current_month_excluded"] is True
+    assert profile["months_covered"] == 3
+    assert profile["average_monthly_spend"] == Decimal("1000.00")
+    assert profile["transaction_count"] == 3
+
+
+def test_the_current_month_is_kept_when_there_is_too_little_other_history():
+    rows = [
+        {
+            "date": datetime.datetime(2026, month, 5, 12, 0),
+            "amount": Decimal("100"),
+            "type": "debit",
+            "category": "Food",
+            "merchant": "Mess",
+        }
+        for month in (10, 11)
+    ]
+    profile = spending_profile(rows, today=datetime.date(2026, 11, 10))
+    assert profile["current_month_excluded"] is False
+    assert profile["months_covered"] == 2

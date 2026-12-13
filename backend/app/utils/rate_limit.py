@@ -1,5 +1,5 @@
 """
-Failed-attempt limiter used to slow down password guessing on login.
+Attempt limiters used to slow down password guessing, account spam and token guessing.
 
 State is in-process memory: it needs no extra infrastructure and is enough for
 a single API container. With several workers each keeps its own counters, so
@@ -59,3 +59,24 @@ class AttemptLimiter:
 
 # 5 wrong passwords per (client address, email) in 15 minutes → 429.
 login_limiter = AttemptLimiter(max_failures=5, window_seconds=15 * 60)
+
+# Every sign-up attempt counts (successful or not): 10 per client address per hour.
+register_limiter = AttemptLimiter(max_failures=10, window_seconds=60 * 60)
+
+# Only rejected Google ID tokens / refresh tokens count: 10 per client address per 15 min.
+google_limiter = AttemptLimiter(max_failures=10, window_seconds=15 * 60)
+refresh_limiter = AttemptLimiter(max_failures=20, window_seconds=15 * 60)
+
+# Password-reset requests: 5 per client address per hour (also stops mail flooding).
+reset_request_limiter = AttemptLimiter(max_failures=5, window_seconds=60 * 60)
+# Wrong reset codes / wrong current passwords: 8 per client address per 15 min.
+credential_limiter = AttemptLimiter(max_failures=8, window_seconds=15 * 60)
+
+ALL_LIMITERS = (
+    login_limiter,
+    register_limiter,
+    google_limiter,
+    refresh_limiter,
+    reset_request_limiter,
+    credential_limiter,
+)

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import { View, Text, TouchableOpacity, TextInput, Alert, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, TextInput } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
-  ArrowLeft,
   Home,
   GraduationCap,
   Utensils,
@@ -9,13 +9,15 @@ import {
   Bus,
   Check,
   Info,
-  IndianRupee,
-  PlusCircle,
 } from "lucide-react-native";
 import { apiService, getErrorMessage } from "../../services/api";
-import { ScreenContainer } from "../../components/ui/ScreenContainer";
-import { Card } from "../../components/ui/Card";
-import { Button } from "../../components/ui/Button";
+import {
+  ScreenContainer,
+  OnboardingProgressBar,
+  Header,
+  Card,
+  Button,
+} from "../../components/ui";
 
 interface ExpenseItem {
   id: string;
@@ -23,8 +25,6 @@ interface ExpenseItem {
   icon: React.ComponentType<{ size: number; color: string }>;
 }
 
-// Only the *kinds* of recurring cost are preset. The amount is always what the
-// student types — nothing is assumed on their behalf.
 const PRESET_EXPENSES: ExpenseItem[] = [
   { id: "rent", name: "Rent & Housing", icon: Home },
   { id: "tuition", name: "Tuition & Books", icon: GraduationCap },
@@ -38,8 +38,6 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  // Entries already saved by a previous (partially failed) attempt, so a retry
-  // doesn't record them twice.
   const savedKeys = useRef<Set<string>>(new Set());
 
   const toggleExpense = (id: string) => {
@@ -69,8 +67,6 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
 
     setSaving(true);
     try {
-      // Baseline entries are bookkeeping, not purchases: no round-ups.
-      // 1. Record the baseline income credit
       if (!savedKeys.current.has("income")) {
         await apiService.createTransaction({
           amount: monthlyIncome,
@@ -83,7 +79,6 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
         savedKeys.current.add("income");
       }
 
-      // 2. Record selected recurring expenses, one at a time
       for (const item of selectedExpenses) {
         if (savedKeys.current.has(item.id)) continue;
         await apiService.createTransaction({
@@ -109,63 +104,57 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
   };
 
   return (
-    <ScreenContainer scrollable={true} className="py-2">
-      {/* Top Header */}
-      <View className="flex-row items-center py-3 mb-2">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          className="p-2 -ml-2 mr-2 rounded-full active:bg-surface-cream"
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={22} color="#144a32" />
-        </TouchableOpacity>
-        <Text className="font-sans font-bold text-lg text-primary">
-          Step 1: Income & Expenses
-        </Text>
-      </View>
+    <ScreenContainer scrollable={true} maxWidth={390} className="py-3">
+      <OnboardingProgressBar progress={70} />
+
+      <Header
+        title="Income & expenses"
+        subtitle="Set your monthly baseline so budgets feel realistic."
+        onBack={() => navigation.goBack()}
+        backLabel="Back"
+        showLogo
+        logoSize={64}
+        showNotification={false}
+        className="mb-3"
+      />
 
       {/* Income Card */}
-      <Card variant="default" className="p-5 mb-5">
-        <Text className="font-sans font-semibold text-xs text-text-secondary uppercase tracking-wider mb-2">
+      <Card variant="default" padding="md" className="mb-3.5">
+        <Text className="font-londrina text-[18px] text-primary mb-0.5">
           Monthly Income / Allowance
         </Text>
-        <Text className="font-sans text-xs text-text-secondary mb-3 leading-relaxed">
+        <Text className="font-londrina-light text-[13px] text-text-muted mb-3">
           How much money comes into your student account each month?
         </Text>
 
-        <View className="flex-row items-center bg-surface-cream rounded-input border border-border px-4 py-2">
-          <Text className="font-sans font-extrabold text-3xl text-primary mr-1">
-            ₹
-          </Text>
+        <View className="flex-row items-center bg-cream rounded-[14px] border-[1.5px] border-primary px-3.5 py-2">
+          <Text className="font-londrina text-[26px] text-primary mr-2">₹</Text>
           <TextInput
             value={income}
             onChangeText={(val) => setIncome(val.replace(/[^0-9]/g, ""))}
             keyboardType="number-pad"
             placeholder="Enter amount"
-            placeholderTextColor="#707773"
-            className="flex-1 font-sans font-bold text-2xl text-text py-2"
+            placeholderTextColor="#6b726c"
+            className="flex-1 font-londrina text-[22px] text-primary py-1"
             accessibilityLabel="Monthly income input in Rupees"
           />
         </View>
       </Card>
 
       {/* Recurring Expenses Card */}
-      <Card variant="default" className="p-5 mb-6">
+      <Card variant="default" padding="md" className="mb-4">
         <View className="flex-row items-center justify-between mb-1">
-          <Text className="font-sans font-bold text-base text-text">
+          <Text className="font-londrina text-[18px] text-primary">
             Recurring Expenses
           </Text>
-          <View className="flex-row items-center bg-primary-tint/60 px-2.5 py-1 rounded-full">
-            <Info size={12} color="#144a32" className="mr-1" />
-            <Text className="font-sans text-[11px] font-semibold text-primary">
+          <View className="flex-row items-center bg-sage-light border border-primary px-2.5 py-0.5 rounded-full">
+            <Info size={12} color="#144a32" />
+            <Text className="font-londrina text-xs text-primary ml-1">
               Tap to select
             </Text>
           </View>
         </View>
-        <Text className="font-sans text-xs text-text-secondary mb-4 leading-relaxed">
+        <Text className="font-londrina-light text-[13px] text-text-muted mb-3">
           Tick the monthly costs you have and enter what you pay for each.
         </Text>
 
@@ -181,27 +170,27 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: isSelected }}
                 accessibilityLabel={item.name}
-                className={`flex-row items-center justify-between p-3.5 rounded-2xl border transition-all ${
+                className={`flex-row items-center justify-between p-3 rounded-[14px] border-[1.5px] ${
                   isSelected
-                    ? "bg-primary-tint border-primary shadow-sm"
-                    : "bg-surface border-border active:bg-surface-cream"
+                    ? "bg-sage-light border-primary"
+                    : "bg-surface border-primary/40 active:bg-sage-tint"
                 }`}
               >
                 <View className="flex-row items-center flex-1 pr-2">
                   <View
-                    className={`w-9 h-9 rounded-xl items-center justify-center mr-3 ${
-                      isSelected ? "bg-primary" : "bg-surface-cream"
+                    className={`w-9 h-9 rounded-[12px] items-center justify-center mr-3 border border-primary ${
+                      isSelected ? "bg-primary" : "bg-sage-tint"
                     }`}
                   >
-                    <Icon size={18} color={isSelected ? "#ffffff" : "#144a32"} />
+                    <Icon size={17} color={isSelected ? "#ffffff" : "#144a32"} />
                   </View>
-                  <View>
-                    <Text className="font-sans font-semibold text-sm text-text">
+                  <View className="flex-1">
+                    <Text className="font-londrina text-[16px] text-primary">
                       {item.name}
                     </Text>
                     {isSelected ? (
                       <View className="flex-row items-center">
-                        <Text className="font-sans text-xs text-text-secondary mr-1">₹</Text>
+                        <Text className="font-londrina text-sm text-text-secondary mr-1">₹</Text>
                         <TextInput
                           value={amounts[item.id] || ""}
                           onChangeText={(val) =>
@@ -212,13 +201,13 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
                           }
                           keyboardType="number-pad"
                           placeholder="per month"
-                          placeholderTextColor="#707773"
-                          className="font-sans text-sm text-text min-w-[90px] py-0.5"
+                          placeholderTextColor="#6b726c"
+                          className="font-londrina text-[15px] text-primary min-w-[90px] py-0.5"
                           accessibilityLabel={`Monthly amount for ${item.name}`}
                         />
                       </View>
                     ) : (
-                      <Text className="font-sans text-xs text-text-secondary">
+                      <Text className="font-londrina-light text-xs text-text-muted">
                         Tap to add
                       </Text>
                     )}
@@ -226,8 +215,8 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
                 </View>
 
                 <View
-                  className={`w-6 h-6 rounded-full items-center justify-center border ${
-                    isSelected ? "bg-primary border-primary" : "border-border bg-surface"
+                  className={`w-6 h-6 rounded-full items-center justify-center border-[1.5px] ${
+                    isSelected ? "bg-primary border-primary" : "border-primary bg-surface"
                   }`}
                 >
                   {isSelected && <Check size={14} color="#ffffff" strokeWidth={3} />}
@@ -236,21 +225,17 @@ export default function ManualIncomeExpenseScreen({ navigation }: { navigation: 
             );
           })}
         </View>
-
       </Card>
 
-      {/* Action Button */}
-      <View className="w-full mb-6">
-        <Button
-          title={saving ? "Saving Setup…" : "Continue to Your Goal"}
-          onPress={handleContinue}
-          loading={saving}
-          disabled={saving}
-          variant="primary"
-          size="lg"
-          accessibilityLabel="Continue to Your Goal"
-        />
-      </View>
+      <Button
+        title={saving ? "Saving Setup…" : "Continue to Your Goal"}
+        onPress={handleContinue}
+        loading={saving}
+        disabled={saving}
+        variant="primary"
+        size="lg"
+        accessibilityLabel="Continue to Your Goal"
+      />
     </ScreenContainer>
   );
 }

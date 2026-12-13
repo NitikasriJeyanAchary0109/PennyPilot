@@ -50,7 +50,7 @@ from the bank, modelled on their own history and clearly labelled *Simulated*.
 | Styling | **NativeWind (Tailwind for RN)** | The warm cream / forest-green design system | Consistent design tokens, small class-based styles, accessible contrast values in one config |
 | Navigation | **React Navigation** (stack + bottom tabs) | Auth stack ↔ onboarding stack ↔ main app | Screens swap automatically with login / onboarding state |
 | HTTP client | **axios** + interceptors | Talks to the API; attaches the token; silently refreshes it | One place for the "401 → refresh → retry → else sign out" logic |
-| API server | **FastAPI** (Python 3.9) | All business logic and endpoints | Typed request/response models (Pydantic), automatic validation (422), auto-generated `/docs`, async for slow AI calls |
+| API server | **FastAPI** (Python 3.11) | All business logic and endpoints | Typed request/response models (Pydantic), automatic validation (422), auto-generated `/docs`, async for slow AI calls |
 | Validation | **Pydantic v2** | Schemas: amounts > 0, `debit`/`credit`, password ≥ 8, message ≤ 1000 chars | Bad input is rejected before it reaches money code |
 | Database access | **SQLAlchemy 2** ORM | Models, queries, ownership filters | Same code runs on SQLite (dev/tests) and PostgreSQL (production); `Numeric(12,2)` for money |
 | Database | **PostgreSQL** (prod) / **SQLite** (dev, tests) | Persistent store | Real transactions & row locks in prod; zero-setup in dev |
@@ -61,7 +61,7 @@ from the bank, modelled on their own history and clearly labelled *Simulated*.
 | Tokens | **JWT (python-jose, HS256)** + **opaque refresh tokens** (SHA-256 hashed in DB) | Login sessions | Short-lived access (15 min) limits theft damage; rotating refresh keeps users signed in; server-side sessions allow real logout |
 | Google sign-in | **Authlib** + Google ID-token verification | Optional login | Identity is verified with Google, never trusted from the client |
 | AI | **Ollama running Llama 3** (local) via `httpx` | Coach, advisor, narrations | Private (data stays on your machine/server), free, no cloud API key |
-| Testing | **pytest** (+ hypothesis property tests), **Jest (jest-expo)** | 166 backend + 30 frontend tests | Rules like "round-up never negative" are proven for thousands of generated inputs |
+| Testing | **pytest** (+ hypothesis property tests), **Jest (jest-expo)** | 419 backend + 159 frontend tests | Rules like "round-up never negative" are proven for thousands of generated inputs |
 | Quality gates | **ruff, black, mypy**, GitHub Actions CI | Lint, format, types, tests, Postgres schema check, Docker build | Regressions caught before merge |
 | Packaging | **Docker + docker-compose**, Caddy reverse proxy | Production stack: API + Postgres + Ollama + HTTPS | One command to run it all; migrations run on start |
 
@@ -87,7 +87,7 @@ Expo gives *one app for every platform*; Alembic + CI gives *a database you can 
 │     auth · transactions · goals · savings · budgets · roundups · analysis · bank · negotiator    │
 │     wellness · chat/coach/advisor · notifications · calculations · users                         │
 │ services/*  (the actual logic)                                                                   │
-│     rule_engine.py   ← pure maths: round-ups, budgets, forecasts, scores, spending profile       │
+│     rule_engine.py / spending_profile.py ← pure maths: round-ups, budgets, forecasts, scores, spending profile │
 │     ledger.py        ← DB helpers: windows, goal choice, balance estimate, alerts, notifications │
 │     csv_parser.py + categorizer.py ← bank CSV → clean transactions                               │
 │     bank_sim.py      ← invents the next sandbox payment from history                             │
@@ -168,7 +168,7 @@ same backend function **`record_transaction`** in `transactions.py`:
 2. Insert `transactions` row + `audit_logs` entry.
 3. **Is a round-up allowed?** debit only, `apply_roundup` true, and `ledger.pick_roundup_goal` finds the oldest
    *active, non-deleted* goal.
-4. **`rule_engine.calculate_roundup`**: has paise → up to next rupee; whole rupees → up to next multiple of ₹10
+4. **`rule_engine.calculate_roundup`**: has paise → up to next rupee; whole rupees → up to next multiple of ₹10. If the student set their own step (`users.roundup_step`, ₹1–₹500, `PUT /roundups/setting`), every purchase goes up to the next multiple of that step instead, and an amount already on a multiple saves nothing
    (₹145 → ₹5; ₹150 → ₹10).
 5. **Safety check**: `ledger.estimate_checking_balance` = income − spend − saved (only if the student recorded
    income; otherwise "unknown" and the check is skipped). Below ₹20 → round-up paused with a reason.
@@ -272,6 +272,7 @@ Relationships: `users` 1─* everything; `savings.goal_id → goals`; `savings.t
 | **Zero-Arithmetic rule** | Only deterministic code makes numbers; AI phrases, UI displays | `services/rule_engine.py`, `utils/prompts.py`, `tests/test_zero_arithmetic_contract.py` |
 | **Decimal money** | Exact decimal arithmetic, 2 dp | `Numeric(12,2)` in `models.py`; `Decimal` everywhere in services |
 | **Round-up (two-tier)** | paise → next rupee; whole → next ₹10 | `rule_engine.calculate_roundup` |
+| **Round-up (own step)** | next multiple of the student's step (₹1–₹500); already a multiple → ₹0 | `rule_engine.calculate_roundup(amount, step)` |
 | **Ledger** | Balances change only via recorded entries | `savings` table + `goals.current_amount` kept in sync by `ledger.py`, `savings.py`, `goals.withdraw_from_goal` |
 | **Soft delete** | Hide, don't erase (audit, reversal) | `is_deleted` on goals/transactions/budgets |
 | **Ownership scoping** | Every query filters by the caller's `user_id`; others get 404 | all routers |
@@ -350,7 +351,7 @@ frontend/src/__tests__/      Jest
 | Suggested budget | monthly average rounded **up to ₹50** |
 | Simulation jitter | ±**10 %**, none for fixed-price merchants |
 | CSV | ≤ **2 MB**; list pages ≤ **200** rows; chat ≤ **1000** chars |
-| AI limits | reply ≤ 160 tokens (cut to last full sentence); 60 s timeout, 1 retry on timeout/5xx; **1 retry if the reply contains a number not in the prompt**; 8 s / 20 s caps on side narrations |
+| AI limits | reply ≤ 160 tokens (cut to last full sentence; 60–120 for side narrations); 45 s timeout, **no retry on timeout**; **1 retry if the reply contains a number not in the prompt** (none for time-limited callers); replies cached 10 min |
 
 ---
 
@@ -367,14 +368,29 @@ frontend/src/__tests__/      Jest
 9. Bank CSV → parser → keyword categoriser → de-dupe → atomic import → analysis (typical month, categories, recurring, round-up potential).
 10. The **sandbox** simulates a payment from the student's own history, labelled `bank_simulation`, excluded from analysis.
 11. When something isn't known (no bank, AI offline) the app says so — no invented data, ever (tested).
-12. Migrations 001–008 + `check_schema.py` guarantee the PostgreSQL schema equals the models; the container migrates on start.
+12. Migrations 001–009 + `check_schema.py` guarantee the PostgreSQL schema equals the models; the container migrates on start.
 
 ---
 
 ## 10. Honest boundaries (what the finished project still isn't)
 
-- Not connected to a real bank; no real money moves.
-- Auto-categorisation is keyword-based; wrong guesses need manual correction (the app has no edit-category screen yet).
-- Local LLM quality and speed depend on the machine running Ollama.
-- Recommended follow-ups from the audit (dependency bumps, throttling register/Google, Postgres in CI, password reset) are listed in
-  [`AUDIT_CURRENT.md`](AUDIT_CURRENT.md).
+**Product**
+- Not connected to a real bank; no real money moves. The bank "sandbox" only replays payments drawn from the student's own history.
+- Auto-categorisation is keyword-based, so some rows land in the wrong category. They can now be corrected (Profile → Transactions & Categories, optionally for every transaction from that merchant), but the app doesn't learn from the corrections for future imports.
+- Statement imports are history only: they feed the spending analysis but never create round-ups or goal savings.
+- Password reset sends a one-time code by e-mail. Without SMTP configured the code goes to the server log in development and nowhere in production, so production needs SMTP settings before the feature works. There is no e-mail verification at sign-up.
+
+**AI**
+- Quality and speed depend on the machine running Ollama. On an 8 GB laptop with a busy swap a reply takes 20–40 s; the app stays usable because numbers, scores and common chat answers never wait for the model.
+- The guard checks numbers, not wording: a reply can still be vague or oddly phrased, and when the model is offline the app shows plain factual text instead.
+- Quick chat answers are deliberately narrow; anything with a qualifier or a request for advice goes to the model.
+
+**Security and engineering**
+- The Python dependency audit is clean. The npm audit still reports 21 findings (7 low, 13 moderate, 1 high), all in build tooling (Expo, Jest, Metro, image-size) that needs a major Expo SDK upgrade to clear; none ships in the app bundle.
+- Throttling (login, sign-up, Google, refresh, reset, change-password) is in-process: it resets on restart and isn't shared between servers. Sign-up still answers "already exists", throttled but not hidden.
+- The Docker stack has known gaps: `docker-compose.yml` hard-codes the Postgres password and Google placeholders (Google sign-in cannot work in Docker as shipped), the Caddyfile still has a placeholder domain, no frontend is served, Ollama is unpinned with no healthcheck, and the model must be pulled by hand. Trusting proxy headers is only safe because the backend port is not published.
+- PostgreSQL is covered: CI runs the whole test suite on it as well as on SQLite, and checks that the migrations build exactly the model schema.
+- Only the web build was exercised end to end. Native iOS/Android and several screens were not visually checked, and README screenshots are out of date.
+- `SubscriptionNegotiatorScreen.tsx` (643 lines) is still one big file. There is no browser-level end-to-end test: user journeys are tested through the HTTP API instead.
+
+The ranked follow-up list and the finding-by-finding status are in [`AUDIT_CURRENT.md`](AUDIT_CURRENT.md) and [`FINAL_REPORT.md`](FINAL_REPORT.md).

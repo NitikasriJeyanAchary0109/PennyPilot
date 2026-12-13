@@ -4,27 +4,27 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  Alert,
-  ActivityIndicator,
   TextInput,
 } from "react-native";
+import { Alert } from "../../utils/dialogs";
 import {
-  ArrowLeft,
   ShieldAlert,
   Check,
   ChevronDown,
   HeartHandshake,
-  AlertTriangle,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
 import {
   ScreenContainer,
+  Header,
   Card,
   Button,
   Skeleton,
   EmptyState,
 } from "../../components/ui";
+
+const PRESET_AMOUNTS = [500, 1000];
 
 const REASONS = [
   { value: "medical", label: "Medical Emergency" },
@@ -73,7 +73,6 @@ export const EmergencyWithdrawalScreen = ({
           setBalance(Number(goalData.saved) || 0);
         }
       } else {
-        // If no goalIdParam, fetch all goals so user can select
         const allGoals = await apiService.getGoals();
         if (Array.isArray(allGoals) && allGoals.length > 0) {
           setAvailableGoals(allGoals);
@@ -137,8 +136,6 @@ export const EmergencyWithdrawalScreen = ({
         // Ignore on web
       }
 
-      // The backend message is explicit that this updates Penny Pilot's records
-      // and does not move money in a bank account.
       Alert.alert("Withdrawal recorded", result.message, [
         { text: "Done", onPress: () => navigation.goBack() },
       ]);
@@ -156,149 +153,134 @@ export const EmergencyWithdrawalScreen = ({
     REASONS.find((r) => r.value === reason)?.label || "Choose emergency reason...";
 
   return (
-    <ScreenContainer className="pt-2 pb-8">
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <TouchableOpacity
-          onPress={() => {
-            triggerHaptic();
-            navigation.goBack();
-          }}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center shadow-card"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <ArrowLeft size={20} color="#144a32" />
-        </TouchableOpacity>
-        <Text className="text-base font-bold text-text-primary font-sans">
-          Emergency Safety Net
-        </Text>
-        <View className="w-10" />
-      </View>
+    <ScreenContainer className="pt-2">
+      <Header
+        title="Emergency Safety Net"
+        subtitle="Guilt-free access to your savings when you need it"
+        onBack={() => {
+          triggerHaptic();
+          navigation.goBack();
+        }}
+        backLabel="Back"
+        showLogo
+        logoSize={60}
+        showNotification={false}
+        className="mb-2"
+      />
 
       {loading ? (
-        <View className="space-y-4 py-4">
-          <Skeleton width="100%" height={120} className="rounded-card mb-4" />
-          <Skeleton width="100%" height={140} className="rounded-card mb-4" />
-          <Skeleton width="100%" height={80} className="rounded-card" />
+        <View className="gap-3.5 py-2">
+          <Skeleton width="100%" height={110} className="rounded-[18px]" />
+          <Skeleton width="100%" height={130} className="rounded-[18px]" />
+          <Skeleton width="100%" height={80} className="rounded-[18px]" />
         </View>
       ) : balance <= 0 && !goalName ? (
-        <Card variant="default" padding="lg" className="items-center shadow-card my-6">
+        <Card variant="default" padding="lg" className="items-center my-4">
           <EmptyState
             title="No Withdrawable Goals"
             description="You don't currently have any active savings goals with an accumulated balance."
             actionTitle="View Goals →"
             onAction={() => navigation.navigate("Goals")}
-            icon={<ShieldAlert size={32} color="#144a32" />}
+            icon={<ShieldAlert size={30} color="#144a32" />}
           />
         </Card>
       ) : (
-        <View className="space-y-4">
-          {/* Compassionate Reassurance Card */}
-          <Card variant="peach" padding="md" className="shadow-card mb-3">
+        <View className="gap-3">
+          {/* Sage Reassurance Card (Stitch October Summary Palette) */}
+          <Card variant="sage" padding="md">
             <View className="flex-row items-start">
-              <View className="w-9 h-9 rounded-full bg-white/80 items-center justify-center mr-3 mt-0.5 border border-border/40">
-                <HeartHandshake size={20} color="#856529" />
+              <View className="w-9 h-9 rounded-full bg-surface border border-primary items-center justify-center mr-3">
+                <HeartHandshake size={18} color="#144a32" />
               </View>
               <View className="flex-1">
-                <Text className="text-sm font-bold text-text-primary font-sans">
-                  Life happens. You're protected.
+                <Text className="text-[16px] font-londrina text-primary">
+                  Savings are there for urgent needs
                 </Text>
-                <Text className="text-xs text-text-secondary font-sans mt-1 leading-relaxed">
-                  Your micro-savings are there for urgent needs. Release what you need now — there are no penalties, and your goal history stays accurate.
+                <Text className="text-xs text-primary font-londrina-light mt-0.5 leading-snug">
+                  Recording a withdrawal takes it off the goal with no penalty and keeps your history accurate. Penny Pilot doesn't move money itself, so transfer it in your bank app.
                 </Text>
               </View>
             </View>
           </Card>
 
-          {/* Goal & Balance Card */}
-          <Card variant="default" padding="md" className="shadow-card mb-3">
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans">
+          {/* Source Goal Card */}
+          <Card variant="default" padding="md">
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-xs font-londrina-light text-text-muted">
                 Source Goal
               </Text>
               {availableGoals.length > 1 && (
                 <TouchableOpacity
                   onPress={() => setShowGoalPicker(true)}
-                  className="flex-row items-center"
+                  className="flex-row items-center px-2.5 py-0.5 rounded-full bg-sage-light border border-primary"
                 >
-                  <Text className="text-xs font-semibold text-primary font-sans mr-1">
+                  <Text className="text-xs font-londrina text-primary mr-1">
                     Change Goal
                   </Text>
-                  <ChevronDown size={14} color="#144a32" />
+                  <ChevronDown size={13} color="#144a32" />
                 </TouchableOpacity>
               )}
             </View>
 
-            <Text className="text-base font-bold text-text-primary font-sans">
+            <Text className="text-[19px] font-londrina text-primary">
               {goalName}
             </Text>
 
-            <View className="flex-row items-baseline mt-2 pt-2 border-t border-border/50">
-              <Text className="text-xs text-text-secondary font-sans">
+            <View className="flex-row items-baseline mt-2 pt-2 border-t border-border-light">
+              <Text className="text-xs text-text-muted font-londrina-light">
                 Available to release:
               </Text>
-              <Text className="text-base font-bold text-primary font-sans ml-2">
+              <Text className="text-[17px] font-londrina text-primary ml-2">
                 ₹{formatINR(balance)}
               </Text>
             </View>
           </Card>
 
           {/* Amount Entry Card */}
-          <Card variant="default" padding="lg" className="shadow-card items-center mb-3">
-            <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-2">
+          <Card variant="default" padding="md" className="items-center">
+            <Text className="text-xs font-londrina-light text-text-muted mb-1">
               Withdrawal Amount
             </Text>
 
-            <View className="flex-row items-center justify-center my-2">
-              <Text className="text-3xl font-bold text-text-primary font-sans mr-1.5">
-                ₹
-              </Text>
+            <View className="flex-row items-center justify-center my-1.5">
+              <Text className="text-[28px] font-londrina text-primary mr-1.5">₹</Text>
               <TextInput
                 value={amount}
                 onChangeText={setAmount}
                 placeholder="0"
-                placeholderTextColor="#707773"
+                placeholderTextColor="#6b726c"
                 keyboardType="numeric"
-                className="text-4xl font-bold text-text-primary font-sans text-center min-w-[120px] pb-1"
+                className="text-[34px] font-londrina text-primary text-left w-36 pb-1"
                 maxLength={7}
               />
             </View>
 
-            {/* Quick preset buttons (UX convenience) */}
             {balance > 0 && (
-              <View className="flex-row space-x-2 mt-2">
+              <View className="flex-row flex-wrap justify-center gap-2 mt-2">
+                {PRESET_AMOUNTS.filter((preset) => preset < balance).map((preset) => (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => {
+                      triggerHaptic();
+                      setAmount(preset.toString());
+                    }}
+                    className="px-3.5 py-1.5 rounded-full bg-cream border border-primary"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-xs font-londrina text-primary">
+                      ₹{preset.toLocaleString("en-IN")}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => {
                     triggerHaptic();
-                    setAmount(Math.min(500, balance).toString());
+                    setAmount(balance.toFixed(2));
                   }}
-                  className="px-3 py-1.5 rounded-full bg-cream border border-border mr-2"
+                  className="px-3.5 py-1.5 rounded-full bg-sage-light border border-primary"
                 >
-                  <Text className="text-xs font-bold text-text-secondary font-sans">
-                    ₹500
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    triggerHaptic();
-                    setAmount(Math.min(1000, balance).toString());
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-cream border border-border mr-2"
-                >
-                  <Text className="text-xs font-bold text-text-secondary font-sans">
-                    ₹1,000
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    triggerHaptic();
-                    setAmount(balance.toString());
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-sage-light border border-border"
-                >
-                  <Text className="text-xs font-bold text-primary font-sans">
+                  <Text className="text-xs font-londrina text-primary">
                     All (₹{formatINR(balance)})
                   </Text>
                 </TouchableOpacity>
@@ -307,8 +289,8 @@ export const EmergencyWithdrawalScreen = ({
           </Card>
 
           {/* Reason Selector */}
-          <View className="mb-4">
-            <Text className="text-xs font-bold text-text-muted uppercase tracking-wider font-sans mb-1.5 ml-1">
+          <View>
+            <Text className="text-xs font-londrina-light text-text-muted mb-1.5 ml-1">
               Reason for withdrawal
             </Text>
             <TouchableOpacity
@@ -317,29 +299,28 @@ export const EmergencyWithdrawalScreen = ({
                 setShowPicker(true);
               }}
               activeOpacity={0.8}
-              className="flex-row items-center justify-between p-4 bg-white border border-border rounded-2xl shadow-card min-h-[48px]"
+              className="flex-row items-center justify-between px-4 py-3 bg-surface border-[1.5px] border-primary rounded-[18px] min-h-[48px]"
               accessibilityRole="button"
               accessibilityLabel={`Reason: ${selectedReasonLabel}`}
             >
               <Text
-                className={`text-sm font-sans ${
-                  reason ? "font-bold text-text-primary" : "text-text-muted"
+                className={`text-sm font-londrina ${
+                  reason ? "text-primary" : "text-text-muted"
                 }`}
               >
                 {selectedReasonLabel}
               </Text>
-              <ChevronDown size={18} color="#707773" />
+              <ChevronDown size={18} color="#144a32" />
             </TouchableOpacity>
           </View>
 
-          {/* Action Button */}
           <Button
             title={isProcessing ? "Recording..." : "Record Emergency Withdrawal"}
             variant="danger"
             size="lg"
             disabled={isProcessing || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > balance}
             onPress={handleConfirm}
-            className="mt-2 min-h-[50px]"
+            className="mt-1"
           />
         </View>
       )}
@@ -347,9 +328,9 @@ export const EmergencyWithdrawalScreen = ({
       {/* Reason Picker Modal */}
       <Modal visible={showPicker} transparent animationType="slide">
         <View className="flex-1 justify-end bg-black/40">
-          <View className="bg-white rounded-t-3xl pt-3 pb-8 px-5">
-            <View className="w-12 h-1.5 bg-border rounded-full mx-auto mb-4" />
-            <Text className="text-base font-bold text-text-primary font-sans mb-3">
+          <View className="bg-surface rounded-t-3xl pt-3 pb-8 px-5 border-t-[1.5px] border-primary">
+            <View className="w-12 h-1.5 bg-sage-light rounded-full mx-auto mb-4" />
+            <Text className="text-[20px] font-londrina text-primary mb-3">
               Select Emergency Reason
             </Text>
             {REASONS.map((r) => {
@@ -362,15 +343,13 @@ export const EmergencyWithdrawalScreen = ({
                     setReason(r.value);
                     setShowPicker(false);
                   }}
-                  className="py-3.5 border-b border-border/50 flex-row justify-between items-center min-h-[48px]"
+                  className="py-3.5 border-b border-border-light flex-row justify-between items-center min-h-[48px]"
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                 >
                   <Text
-                    className={`text-sm font-sans ${
-                      isSelected
-                        ? "font-bold text-primary"
-                        : "font-medium text-text-secondary"
+                    className={`text-base font-londrina ${
+                      isSelected ? "text-primary" : "text-text-secondary"
                     }`}
                   >
                     {r.label}
@@ -387,9 +366,9 @@ export const EmergencyWithdrawalScreen = ({
       {availableGoals.length > 1 && (
         <Modal visible={showGoalPicker} transparent animationType="slide">
           <View className="flex-1 justify-end bg-black/40">
-            <View className="bg-white rounded-t-3xl pt-3 pb-8 px-5">
-              <View className="w-12 h-1.5 bg-border rounded-full mx-auto mb-4" />
-              <Text className="text-base font-bold text-text-primary font-sans mb-3">
+            <View className="bg-surface rounded-t-3xl pt-3 pb-8 px-5 border-t-[1.5px] border-primary">
+              <View className="w-12 h-1.5 bg-sage-light rounded-full mx-auto mb-4" />
+              <Text className="text-[20px] font-londrina text-primary mb-3">
                 Select Source Goal
               </Text>
               {availableGoals.map((g) => {
@@ -404,21 +383,15 @@ export const EmergencyWithdrawalScreen = ({
                       setBalance(Number(g.saved) || 0);
                       setShowGoalPicker(false);
                     }}
-                    className="py-3.5 border-b border-border/50 flex-row justify-between items-center min-h-[48px]"
+                    className="py-3.5 border-b border-border-light flex-row justify-between items-center min-h-[48px]"
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                   >
                     <View>
-                      <Text
-                        className={`text-sm font-sans ${
-                          isSelected
-                            ? "font-bold text-primary"
-                            : "font-medium text-text-secondary"
-                        }`}
-                      >
+                      <Text className="text-base font-londrina text-primary">
                         {g.goal_name}
                       </Text>
-                      <Text className="text-xs text-text-muted font-sans mt-0.5">
+                      <Text className="text-xs text-text-muted font-londrina-light mt-0.5">
                         Balance: ₹{formatINR(Number(g.saved) || 0)}
                       </Text>
                     </View>

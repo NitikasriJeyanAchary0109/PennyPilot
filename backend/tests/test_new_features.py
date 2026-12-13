@@ -67,7 +67,6 @@ def mock_ai(monkeypatch):
 
     # Patch module level imports
     monkeypatch.setattr("app.routers.wellness.call_llama", mock_call_llama)
-    monkeypatch.setattr("app.routers.forecast.call_llama", mock_call_llama)
     monkeypatch.setattr("app.routers.chat.call_llama", mock_call_llama)
     monkeypatch.setattr("app.routers.transactions.call_llama", mock_call_llama)
     # Patch the service directly for runtime imports inside functions (like goals.py)
@@ -92,6 +91,8 @@ def setup_database():
     db.commit()
     db.close()
     yield
+    # Leave the app as found: these overrides replace authentication.
+    app.dependency_overrides.clear()
 
 
 def test_auth_google_verifies_token_with_google():
@@ -195,8 +196,7 @@ def test_google_callback_html_onboarding_states():
         assert response_new.status_code == 200
         assert "text/html" in response_new.headers["content-type"]
         html_new = response_new.text
-        # Assert onboardingComplete evaluates to "false" with NO "$"
-        assert 'const onboardingComplete = "false";' in html_new
+        assert 'window.location.href = "pennypilot://oauth?' in html_new
         assert "has_completed_onboarding=false" in html_new
         assert "$false" not in html_new
         assert "$true" not in html_new
@@ -228,8 +228,7 @@ def test_google_callback_html_onboarding_states():
         response_onboarded = client.get("/api/auth/google/callback")
         assert response_onboarded.status_code == 200
         html_onboarded = response_onboarded.text
-        # Assert onboardingComplete evaluates to "true" with NO "$"
-        assert 'const onboardingComplete = "true";' in html_onboarded
+        assert 'window.location.href = "pennypilot://oauth?' in html_onboarded
         assert "has_completed_onboarding=true" in html_onboarded
         assert "$true" not in html_onboarded
         assert "$false" not in html_onboarded
@@ -254,11 +253,6 @@ def test_wellness_and_stress():
 
     # Test POST /api/wellness/score
     response = client.post("/api/wellness/score", json={"timeframe_days": 30})
-    assert response.status_code == 200
-    assert response.json()["stress_score"] is not None
-
-    # Test compatibility POST /api/stress/
-    response = client.post("/api/stress/", json={"timeframe_days": 15})
     assert response.status_code == 200
     assert response.json()["stress_score"] is not None
 

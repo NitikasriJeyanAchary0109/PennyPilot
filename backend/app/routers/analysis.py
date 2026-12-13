@@ -3,7 +3,7 @@ Spending analysis — GET /analysis/spending
 
 Summarises the student's past transactions (typically an imported bank
 statement): income vs spend, where the money goes, recurring charges, and what
-round-ups could add up to. All figures come from rule_engine.spending_profile.
+round-ups could add up to. All figures come from spending_profile.spending_profile.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import List, Optional
 from app.database import get_db
 from app.middleware.auth_middleware import require_student
 from app.models.models import Transaction, User
-from app.services.rule_engine import spending_profile
+from app.services.spending_profile import spending_profile
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -47,6 +47,8 @@ class LargestPurchase(BaseModel):
 
 class SpendingProfile(BaseModel):
     has_data: bool
+    # True when this month was left out because it has only just started.
+    current_month_excluded: bool = False
     period_start: Optional[datetime.date] = None
     period_end: Optional[datetime.date] = None
     months_covered: int = 0
@@ -92,5 +94,7 @@ def get_spending_profile(
                 "merchant": t.merchant,
             }
             for t in rows
-        ]
+        ],
+        today=datetime.datetime.utcnow().date(),
+        roundup_step=current_user.roundup_step,
     )

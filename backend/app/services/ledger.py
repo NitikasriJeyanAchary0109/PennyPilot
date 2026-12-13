@@ -14,6 +14,11 @@ from decimal import Decimal
 from typing import List, Optional, Tuple
 
 from app.models.models import Budget, Goal, Notification, Savings, Transaction
+from app.services.rule_engine import (
+    DEFAULT_ROUNDUP_THRESHOLD,
+    calculate_roundup,
+    is_eligible_for_roundup,
+)
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -45,6 +50,24 @@ def recent_savings_amounts(
     if goal_id is not None:
         query = query.filter(Savings.goal_id == goal_id)
     return [Decimal(str(row[0])) for row in query.all()]
+
+
+def recent_credit_total(
+    db: Session, user_id: int, days: int = VELOCITY_WINDOW_DAYS
+) -> Decimal:
+    """Total money the student recorded as income (credits) in the last `days` days."""
+    since = datetime.datetime.utcnow() - datetime.timedelta(days=days)
+    total = (
+        db.query(func.sum(Transaction.amount))
+        .filter(
+            Transaction.user_id == user_id,
+            Transaction.is_deleted == False,
+            Transaction.type == "credit",
+            Transaction.transaction_date >= since,
+        )
+        .scalar()
+    )
+    return Decimal(str(total)) if total is not None else Decimal("0.00")
 
 
 def recent_debit_total(
@@ -204,30 +227,29 @@ def calculate_spent_amount(
 
 def check_budget_alert(db: Session, user_id: int, category: str) -> None:
     """Create a notification when a debit pushes a budget over its limit."""
-    budget = (
+    budgets = (
         db.query(Budget)
         .filter(
             Budget.user_id == user_id,
             func.lower(Budget.category) == category.strip().lower(),
             Budget.is_deleted == False,
         )
-        .first()
+        .all()
     )
-    if not budget:
-        return
-    spent = calculate_spent_amount(
-        db, user_id, budget.category, budget.period, budget.start_date
-    )
-    limit = Decimal(str(budget.limit_amount))
-    if spent > limit:
-        notify(
-            db,
-            user_id,
-            "budget_exceeded",
-            f"{budget.category} budget exceeded",
-            f"You've spent ₹{spent:.2f} against your ₹{limit:.2f} "
-            f"{budget.period} {budget.category} limit.",
+    for budget in budgets:
+        spent = calculate_spent_amount(
+            db, user_id, budget.category, budget.period, budget.start_date
         )
+        limit = Decimal(str(budget.limit_amount))
+        if spent > limit:
+            notify(
+                db,
+                user_id,
+                "budget_exceeded",
+                f"{budget.category} budget exceeded",
+                f"You've spent ₹{spent:.2f} against your ₹{limit:.2f} "
+                f"{budget.period} {budget.category} limit.",
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -270,3 +292,88 @@ def notify(
     else:
         db.flush()
     return notification
+
+
+# ---------------------------------------------------------------------------
+# Applying a round-up
+# ---------------------------------------------------------------------------
+def apply_roundup_if_eligible(
+    db,
+    transaction,
+    goal,
+    checking_balance: Optional[Decimal],
+    threshold: Decimal = DEFAULT_ROUNDUP_THRESHOLD,
+    commit: bool = True,
+    step: Optional[int] = None,
+) -> dict:
+    """
+    Evaluates roundup eligibility, applies the roundup to goal.saved, persists a
+    Savings record, and returns a structured result dict.  The AI explanation that
+    used to be generated here should now be requested by the *caller* (router layer)
+    via ai_engine.py — keeping this function free of LLM I/O.
+
+    Args:
+        db:               SQLAlchemy session (provided by the router via Depends).
+        transaction:      ORM Transaction object (must have .amount, .user_id,
+                          .description, .merchant attributes).
+        goal:             ORM Goal object (must have .saved mutable attribute).
+        checking_balance: Current account balance for the eligibility check, or
+                          None when the balance is unknown (the student has not
+                          recorded any income) — the safety check is then skipped
+                          rather than judged against an invented number.
+        threshold:        Minimum safe balance before roundup is paused.
+        commit:           Commit after saving (default). Bulk callers pass False
+                          to flush only and commit once themselves.
+        step:             The student's fixed rounding step (₹), or None for
+                          the default smart rule (see rule_engine.calculate_roundup).
+
+    Returns:
+        dict with keys: success, reason (if failed), save_id, roundup_amount,
+        new_goal_amount.  No AI explanation — caller must fetch that separately.
+    """
+    roundup_amount = calculate_roundup(Decimal(str(transaction.amount)), step)
+
+    if roundup_amount == Decimal("0.00"):
+        return {
+            "success": False,
+            "reason": "Transaction amount rounded to a milestone; no roundup generated.",
+            "roundup_amount": Decimal("0.00"),
+        }
+
+    if checking_balance is not None and not is_eligible_for_roundup(
+        checking_balance, threshold
+    ):
+        return {
+            "success": False,
+            "reason": (
+                f"Account balance (₹{checking_balance:.2f}) is below the "
+                f"safety threshold (₹{threshold:.2f}). Roundup paused."
+            ),
+            "roundup_amount": Decimal("0.00"),
+        }
+
+    # --- Mutate ORM objects (side-effects owned by the caller's session) ---
+    goal.current_amount += roundup_amount
+
+    save_record = Savings(
+        user_id=transaction.user_id,
+        goal_id=goal.id,
+        triggered_by_transaction_id=transaction.id,
+        amount=roundup_amount,
+        source="round_up",
+        created_at=datetime.datetime.utcnow(),
+    )
+    db.add(save_record)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    db.refresh(save_record)
+
+    return {
+        "success": True,
+        "save_id": save_record.id,
+        "roundup_amount": roundup_amount,
+        "new_goal_amount": goal.current_amount,
+        # AI explanation deliberately excluded — caller must request it from ai_engine.py
+    }

@@ -1,8 +1,12 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { Edit3, FileSpreadsheet, ChevronRight, ShieldCheck, ArrowLeft } from "lucide-react-native";
-import { ScreenContainer } from "../../components/ui/ScreenContainer";
-import { Card } from "../../components/ui/Card";
+import { Edit3, FileSpreadsheet, ChevronRight, ShieldCheck } from "lucide-react-native";
+import {
+  ScreenContainer,
+  OnboardingProgressBar,
+  Header,
+  Card,
+} from "../../components/ui";
 
 interface OptionCardProps {
   icon: React.ReactNode;
@@ -24,24 +28,26 @@ function OptionCard({
   return (
     <TouchableOpacity
       onPress={onPress}
-      activeOpacity={0.8}
+      activeOpacity={0.82}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      className="mb-4"
+      className="mb-3.5"
     >
-      <Card variant="default" className="p-5 flex-row items-center">
-        <View className={`mr-4 w-12 h-12 rounded-2xl items-center justify-center ${badgeBg}`}>
+      <Card variant="default" padding="md" className="flex-row items-center">
+        <View
+          className={`mr-3.5 w-12 h-12 rounded-[14px] border border-primary items-center justify-center ${badgeBg}`}
+        >
           {icon}
         </View>
         <View className="flex-1 pr-2">
-          <Text className="font-sans font-bold text-base text-text">
+          <Text className="font-londrina text-[19px] text-primary">
             {title}
           </Text>
-          <Text className="mt-1 font-sans text-xs text-text-secondary leading-relaxed">
+          <Text className="mt-0.5 font-londrina-light text-[13px] text-text-muted leading-snug">
             {detail}
           </Text>
         </View>
-        <ChevronRight size={20} color="#525956" />
+        <ChevronRight size={20} color="#144a32" />
       </Card>
     </TouchableOpacity>
   );
@@ -49,38 +55,23 @@ function OptionCard({
 
 export default function SpendingEntryChoiceScreen({ navigation }: { navigation: any }) {
   return (
-    <ScreenContainer scrollable={true} className="py-2">
-      {/* Top Navigation Bar */}
-      <View className="flex-row items-center py-3 mb-4">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          className="p-2 -ml-2 mr-2 rounded-full active:bg-surface-cream"
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={22} color="#144a32" />
-        </TouchableOpacity>
-        <Text className="font-sans font-bold text-lg text-primary">
-          Your Spending
-        </Text>
-      </View>
+    <ScreenContainer scrollable={true} maxWidth={390} className="py-3">
+      <OnboardingProgressBar progress={60} />
 
-      {/* Screen Title & Description */}
-      <View className="mb-6">
-        <Text className="font-sans font-extrabold text-2xl text-text tracking-tight">
-          Tell us about your spending
-        </Text>
-        <Text className="mt-2 font-sans text-sm text-text-secondary leading-relaxed">
-          Choose the quickest way to give your budget and savings plan an accurate starting point.
-        </Text>
-      </View>
+      <Header
+        title="Tell us about your spending"
+        subtitle="Pick a quick starting point for your student budget and savings plan."
+        onBack={() => navigation.goBack()}
+        backLabel="Your Spending"
+        showLogo
+        logoSize={64}
+        showNotification={false}
+        className="mb-3"
+      />
 
-      {/* Choice Options */}
       <OptionCard
         icon={<Edit3 size={22} color="#144a32" />}
-        badgeBg="bg-primary-tint"
+        badgeBg="bg-sage-light"
         title="Manual entry"
         detail="Add your monthly allowance/income and the recurring costs you already know."
         onPress={() => navigation.navigate("ManualIncomeExpense")}
@@ -88,23 +79,25 @@ export default function SpendingEntryChoiceScreen({ navigation }: { navigation: 
       />
 
       <OptionCard
-        icon={<FileSpreadsheet size={22} color="#856529" />}
-        badgeBg="bg-gold-light"
+        icon={<FileSpreadsheet size={22} color="#144a32" />}
+        badgeBg="bg-sage-tint"
         title="Upload CSV statement"
         detail="Upload a transaction history file to automatically import and categorize spending."
         onPress={() => navigation.navigate("CSVUpload")}
         accessibilityLabel="Upload CSV: Import transaction history file"
       />
 
-      {/* Privacy Notice Card */}
-      <Card variant="cream" className="p-4 mt-4 flex-row items-start">
-        <ShieldCheck size={20} color="#144a32" className="mt-0.5 mr-3" />
+      <Card variant="sage" padding="md" className="mt-2 flex-row items-start">
+        <View className="w-9 h-9 rounded-full bg-surface border border-primary items-center justify-center mr-3">
+          <ShieldCheck size={18} color="#144a32" />
+        </View>
         <View className="flex-1">
-          <Text className="font-sans font-semibold text-xs text-text">
-            Your data is strictly private
+          <Text className="font-londrina text-[16px] text-primary">
+            Where your data goes
           </Text>
-          <Text className="mt-0.5 font-sans text-[11px] text-text-secondary leading-relaxed">
-            Penny Pilot processes your financial information securely to personalize your savings insights.
+          <Text className="mt-0.5 font-londrina-light text-[13px] text-text-secondary leading-snug">
+            It's stored on the Penny Pilot server. The AI assistant runs on that same server, not on
+            an outside AI service, and no bank account is connected.
           </Text>
         </View>
       </Card>

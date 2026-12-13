@@ -47,6 +47,7 @@ class UserLogin(BaseModel):
 class UserResponse(UserBase):
     user_id: int
     has_completed_onboarding: bool
+    has_password: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -64,6 +65,38 @@ class Token(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=20)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def new_password_long_enough(cls, v: str) -> str:
+        if len(v) < MIN_PASSWORD_LENGTH:
+            raise ValueError(
+                f"Password must be at least {MIN_PASSWORD_LENGTH} characters long."
+            )
+        return v
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=128)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def new_password_long_enough(cls, v: str) -> str:
+        if len(v) < MIN_PASSWORD_LENGTH:
+            raise ValueError(
+                f"Password must be at least {MIN_PASSWORD_LENGTH} characters long."
+            )
+        return v
 
 
 class LogoutRequest(BaseModel):
@@ -220,6 +253,29 @@ class SavingsResponse(SavingsBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class RoundupSettingUpdate(BaseModel):
+    """A fixed rounding step in whole rupees, or null for the default smart rule."""
+
+    # Strict: refuse true/"10"/10.5 rather than coercing them to a step.
+    step: Optional[int] = Field(None, ge=1, le=500, strict=True)
+
+
+class RoundupExample(BaseModel):
+    amount: Decimal
+    roundup: Decimal
+
+
+class RoundupSettingResponse(BaseModel):
+    step: Optional[int] = Field(
+        None, description="Fixed step in rupees; null means the smart rule."
+    )
+    rule: str
+    examples: List[RoundupExample]
+    presets: List[int]
+    min_step: int
+    max_step: int
+
+
 class SavingsSummaryResponse(BaseModel):
     total_saved: Decimal
     saved_this_month: Decimal
@@ -283,6 +339,7 @@ class FinancialHealthResponse(BaseModel):
     stress_score: int
     ai_summary: Optional[str]
     summary_source: str = "factual"
+    contributing_factors: Optional[dict] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -372,6 +429,8 @@ class BudgetResponse(BudgetBase):
     spent_amount: Decimal = Decimal("0.00")
     remaining_amount: Decimal = Decimal("0.00")
     is_over_limit: bool = False
+    status: Literal["safe", "warning", "exceeded"] = "safe"
+    progress_percentage: float = 0.0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -381,7 +440,7 @@ class BudgetResponse(BudgetBase):
 # ==========================================
 class AIRecommendationResponse(BaseModel):
     rec_id: int
-    budget_id: int
+    budget_id: Optional[int] = None
     rec_type: str
     content: str
 

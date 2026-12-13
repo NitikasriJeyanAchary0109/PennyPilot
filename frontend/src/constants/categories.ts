@@ -9,3 +9,13 @@ export const DEFAULT_CATEGORIES = [
   "Entertainment",
   "Subscriptions",
 ];
+
+// Every category the statement importer can assign, plus a catch-all, so a wrong
+// guess can always be corrected from the Transactions screen.
+export const ALL_CATEGORIES = [
+  ...DEFAULT_CATEGORIES,
+  "Bills & Utilities",
+  "Health",
+  "Rent",
+  "Other",
+];

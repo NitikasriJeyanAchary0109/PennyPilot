@@ -3,12 +3,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 [![React Native](https://img.shields.io/badge/React_Native-0.81.5-61dafb.svg?logo=react&logoColor=white)](https://reactnative.dev)
 [![Expo SDK](https://img.shields.io/badge/Expo-v54.0.37-000020.svg?logo=expo&logoColor=white)](https://expo.dev)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776ab.svg?logo=python&logoColor=white)](https://www.python.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.2-3178c6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![TailwindCSS / NativeWind](https://img.shields.io/badge/NativeWind-v4.1.23-38bdf8.svg?logo=tailwindcss&logoColor=white)](https://www.nativewind.dev)
-[![WCAG 2.1 AA](https://img.shields.io/badge/WCAG_2.1_AA-100%25_Verified-144a32.svg)](docs/evidence/ui/step2/contrast.txt)
-[![Zero-Arithmetic Rule](https://img.shields.io/badge/Zero--Arithmetic-Backend_Deterministic-gold.svg)](#-zero-arithmetic-rule)
+[![Colour contrast](https://img.shields.io/badge/Text_contrast-WCAG_AA_checked-144a32.svg)](docs/evidence/ui/step2/contrast.txt)
+[![Zero-Arithmetic Rule](https://img.shields.io/badge/Zero--Arithmetic-Backend_Deterministic-gold.svg)](#zero-arithmetic-rule)
 
 **Penny Pilot** is an automated micro-savings, intelligent budgeting, and financial literacy platform tailored specifically for college students.
 
@@ -21,6 +21,7 @@ By transforming loose digital change from everyday transactions into purpose-dri
 - [What the Project Does](#-what-the-project-does)
 - [Why Penny Pilot](#-why-penny-pilot)
 - [Visual Feature Tour](#-visual-feature-tour)
+- [Demo Walk-Through](#-demo-walk-through)
 - [System Architecture](#-system-architecture)
 - [How Users Can Get Started](#-how-users-can-get-started)
   - [Prerequisites](#prerequisites)
@@ -43,13 +44,15 @@ For many college students, managing personal finances is intimidating, opaque, a
 
 **Penny Pilot bridges this gap through an empathetic, student-centric platform:**
 
-- **Automated Round-Up Engine**: Automatically calculates spare change on debit/UPI transactions to the nearest ₹10, ₹50, or ₹100 and channels the difference directly into targeted savings goals.
+- **Automated Round-Up Engine**: Rounds a purchase with paise up to the next rupee (₹127.60 → ₹0.40 saved) and a whole-rupee purchase up to the next ₹10 — or, if the student picks their own rule in Settings, up to the next multiple of any ₹1–₹500 step — and channels the difference into your oldest active savings goal.
 - **Bank Statement Import & Spending Analysis**: Upload a bank statement CSV (HDFC/ICICI/SBI-style columns work as-is; see `docs/samples/bank_statement_sample.csv`). Categories are inferred from narrations, and Penny Pilot shows your typical month, where it goes, repeating charges, suggested budgets and what round-ups would have saved.
 - **Bank Sandbox**: No real bank is connected. "Simulate a payment" creates the next transaction a bank feed might deliver, modelled on your own imported history, and runs it through round-ups and budget alerts (labelled *Simulated*).
 - **Deterministic Progress Tracking**: Goals, balances, and savings forecasts are calculated securely by the backend engine, preventing confusing rounding discrepancies on client devices.
 - **Private AI Financial Coach**: Students converse with an empathetic, local AI coach that offers clear, non-judgmental guidance and personalized spending insights grounded in your own transactions, goals and budgets.
-- **Impulse Spending Monitor**: Replaces guilt-inducing metrics with actionable behavioral nudges that identify emotional spending triggers before budgets break.
-- **Emergency Vault Protection**: Locks emergency cushions with multi-step confirmation modals to protect rainy-day funds from casual withdrawal.
+- **Impulse Check**: Before a planned purchase, shows how it would move your goal date, in plain language rather than guilt-inducing metrics.
+- **Emergency Withdrawals**: Money can be released from a goal at any time with a reason; Penny Pilot records it so balances and history stay accurate (it can't move money in a bank).
+- **Account Safety**: 15-minute access tokens with rotating refresh tokens, sign out of all devices, password change and e-mailed reset codes, and rate limits on every sign-in path.
+- **Fix What the App Got Wrong**: Statement rows are categorised by keyword rules, so any transaction's category can be corrected (for every purchase from that merchant at once); goals can be edited or deleted.
 
 ---
 
@@ -62,69 +65,30 @@ For many college students, managing personal finances is intimidating, opaque, a
 | **Calculation Accuracy** | Client apps calculate math locally, leading to sync drifts and rounding errors | **Strict Zero-Arithmetic Rule**: Backend is the single source of truth |
 | **Behavioral Tone** | Fear-based "Regret Meters" and warning banners | **Constructive Impulse Monitor** with empathetic, warm nudges |
 | **Currency Consistency** | Mixed USD/EUR/INR symbols and inconsistent commas | **100% Indian Rupee (INR `₹`)** standard with `en-IN` formatting |
-| **Accessibility (a11y)** | Low-contrast grey-on-grey text, undersized tap targets | **WCAG 2.1 AA certified** (all text ≥ 4.5:1), 44pt minimum tap targets |
+| **Accessibility (a11y)** | Low-contrast grey-on-grey text, undersized tap targets | Text colours checked against WCAG 2.1 AA contrast (≥ 4.5:1, see `docs/evidence`), 44pt-minimum buttons, labelled controls |
 
 ---
 
 ## 📸 Visual Feature Tour
 
-### 1. Student Dashboard & Design System Evolution
-Penny Pilot features a custom **Warm Cream & Forest Green** design system (`#fbf7ee` canvas, `#ffffff` card surface, `#144a32` forest green primary) built to alleviate student financial stress.
+Screens captured from the running web build with the demo account (`backend/scripts/seed_demo.py`), phone width. The design system is **Warm Cream & Forest Green** (`#fbf7ee` canvas, `#ffffff` cards, `#144a32` primary).
 
-| Modern Student Dashboard | Design Evolution (Before vs After) |
-| :---: | :---: |
-| ![Student Dashboard](docs/screenshots/01_dashboard.png) | ![Side-by-Side Evolution](docs/screenshots/02_side_by_side_evolution.png) |
-| *Net savings card, active goals progress, recent transactions, and quick action pills.* | *Transition from cold, generic blue to calming, accessible warm cream and forest green.* |
-
----
-
-### 2. Accessible Authentication & Student Registration
-Clean, accessible authentication supporting email/password and Google OAuth, with frictionless account creation tailored for student savers.
-
-| Warm Cream Authentication | Seamless Student Registration |
-| :---: | :---: |
-| ![Login Screen](docs/screenshots/03_login.png) | ![Register Screen](docs/screenshots/04_register.png) |
-| *High-contrast inputs with 44pt tap targets and seamless OAuth options.* | *Accessible onboarding with student validation, instant account creation, and password safeguards.* |
+| | | |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/app/01_login.jpg" width="250" alt="Sign in"/> | <img src="docs/screenshots/app/02_home.jpg" width="250" alt="Home"/> | <img src="docs/screenshots/app/03_spending_habits.jpg" width="250" alt="Spending habits"/> |
+| **Sign in** — email/password or Google, forgot-password link | **Home** — auto-saved total, active goal, log a purchase (the backend computes the round-up) | **Spending habits** — typical month, where it goes and repeating charges, all from your imported statement |
+| <img src="docs/screenshots/app/04_insights.jpg" width="250" alt="Insights"/> | <img src="docs/screenshots/app/05_chat.jpg" width="250" alt="Coach"/> | <img src="docs/screenshots/app/06_goal_detail.jpg" width="250" alt="Goal detail"/> |
+| **Insights** — wellness and stress scores come back instantly; the AI wording is added afterwards | **Coach** — instant answers for common questions, local AI for the rest | **Goal** — edit or delete it, honest projection ("not enough recent savings" instead of a date in the year 4442) |
+| <img src="docs/screenshots/app/07_transactions.jpg" width="250" alt="Transactions"/> | <img src="docs/screenshots/app/08_budgets.jpg" width="250" alt="Budgets"/> | <img src="docs/screenshots/app/09_subscription_pause.jpg" width="250" alt="Subscription pause"/> |
+| **Transactions** — imported, simulated and manual rows are labelled; categories can be fixed | **Budgets** — per-category limits with live spend | **Subscriptions** — detected from your own payments; shows what pausing one would do to your goal date |
+| <img src="docs/screenshots/app/10_profile.jpg" width="250" alt="Profile"/> | <img src="docs/screenshots/app/11_onboarding.jpg" width="250" alt="Onboarding"/> | <img src="docs/screenshots/app/12_goals.jpg" width="250" alt="Goals"/> |
+| **Profile** — change password, sign out of all devices | **Onboarding** — how round-ups work, then a first goal or your spending (a new account is signed in straight away) | **Goals** — shows which goal is receiving round-ups and which are already reached |
 
 ---
 
-### 3. Guided Student Onboarding & Budget Boundaries
-Personalized onboarding guides students to set sustainable baselines, paired with intelligent budget categories that establish safe monthly spending boundaries.
+## 🎬 Demo Walk-Through
 
-| Interactive Onboarding Flow | Intelligent Budget Boundaries |
-| :---: | :---: |
-| ![Onboarding Setup](docs/screenshots/12_onboarding.png) | ![Budget Management](docs/screenshots/08_budgets.png) |
-| *Step-by-step guidance to set up initial allowance, recurring bills, and savings targets.* | *Category spending limits with real-time remaining balance and visual boundary alerts.* |
-
----
-
-### 4. Purpose-Driven Goals & Impulse Monitor
-Students save for what matters most—laptop upgrades, semester travel, emergency cushions—with real-time progress percentages computed deterministically by the backend.
-
-| Smart Goals Dashboard | Impulse Monitor & Insights |
-| :---: | :---: |
-| ![Goals Management](docs/screenshots/05_goals.png) | ![Financial Insights](docs/screenshots/06_insights.png) |
-| *Live backend progress percentages, completion forecasts, and goal editing.* | *Personalized financial health score and impulse-spending alert monitors.* |
-
----
-
-### 5. Private AI Financial Coach & Subscription Negotiator
-A conversational AI partner powered by on-device LLaMA 3 provides contextual financial literacy without sending student banking details to proprietary external cloud services.
-
-| AI Financial Coach Chat | Subscription Negotiator |
-| :---: | :---: |
-| ![AI Coach](docs/screenshots/07_ai_coach.png) | ![Subscription Negotiator](docs/screenshots/10_subscription_negotiator.png) |
-| *Conversational advice with prompt disclaimer banners and quick suggestion chips.* | *Subscriptions detected from your own transactions, with the effect of pausing them on your goal date.* |
-
----
-
-### 6. Automated Round-Up Tracker & Emergency Vault
-Automate micro-savings on every transaction and protect reserves from accidental spending.
-
-| Transaction Round-Up Tracker | Emergency Vault Guard |
-| :---: | :---: |
-| ![Round-Up Tracker](docs/screenshots/09_roundup_tracker.png) | ![Emergency Withdrawal](docs/screenshots/11_emergency_withdrawal.png) |
-| *Visual log of round-up spare change accumulated across debits.* | *Compassionate rainy-day fund protection featuring multi-step confirmation modals.* |
+A five-minute tour with talking points is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); the project's architecture, concepts and honest limitations are in [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md).
 
 ---
 
@@ -188,8 +152,8 @@ Ensure you have the following installed on your development machine:
 
 #### 1. Clone the Repository
 ```bash
-git clone https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack.git
-cd ConsumerLiterarcyTrack
+git clone https://github.com/NitikasriJeyanAchary0109/PennyPilot.git
+cd PennyPilot
 ```
 
 #### 2. Backend Setup (FastAPI)
@@ -335,7 +299,7 @@ python3 docs/evidence/ui/step2/scripts/generate_contrast_report.py
 ## 📂 Repository Structure
 
 ```
-ConsumerLiterarcyTrack/
+PennyPilot/
 ├── backend/
 │   ├── alembic/                # Database schema migrations
 │   ├── app/
@@ -377,8 +341,8 @@ ConsumerLiterarcyTrack/
 
 - **Documentation**: Explore comprehensive architecture and design specs in [`docs/ux/audit.md`](docs/ux/audit.md).
 - **Interactive API Docs**: Once the backend is running, visit `http://localhost:8000/docs` for interactive OpenAPI Swagger exploration.
-- **Reporting Bugs & Feature Requests**: Open an issue on our [GitHub Issues Tracker](https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack/issues).
-- **Discussions**: Join our community conversations on [GitHub Discussions](https://github.com/NitikasriJeyanAchary0109/ConsumerLiterarcyTrack/discussions).
+- **Reporting Bugs & Feature Requests**: Open an issue on our [GitHub Issues Tracker](https://github.com/NitikasriJeyanAchary0109/PennyPilot/issues).
+- **Discussions**: Join our community conversations on [GitHub Discussions](https://github.com/NitikasriJeyanAchary0109/PennyPilot/discussions).
 
 ---
 

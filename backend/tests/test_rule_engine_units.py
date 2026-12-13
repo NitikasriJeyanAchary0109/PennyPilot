@@ -5,9 +5,9 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
+from app.services.ledger import apply_roundup_if_eligible
 from app.services.rule_engine import (
     GOAL_UNREACHABLE_DATE,
-    apply_roundup_if_eligible,
     budget_status,
     calculate_accelerated_savings_options,
     calculate_roundup,
@@ -253,3 +253,48 @@ def test_format_accelerated_options():
         "Save an extra ₹500/month (total ₹1000/month): reach goal by December 2026 (9 months sooner)"
         in formatted
     )
+
+
+def test_stress_score_scales_to_a_known_income():
+    # Same behaviour, different incomes: saving 1 000 and spending 4 000 a month.
+    small_allowance = stress_score(
+        Decimal("1000"), Decimal("4000"), 0, monthly_income=Decimal("5000")
+    )
+    comfortable = stress_score(
+        Decimal("1000"), Decimal("4000"), 0, monthly_income=Decimal("40000")
+    )
+    assert small_allowance < comfortable
+
+    # A student on a small allowance who saves 20 % and spends half is not stressed.
+    assert (
+        stress_score(
+            Decimal("1000"), Decimal("2500"), 0, monthly_income=Decimal("5000")
+        )
+        <= 20
+    )
+
+
+def test_stress_score_without_income_keeps_the_fixed_benchmarks():
+    args = (Decimal("1500"), Decimal("7500"), 2)
+    assert stress_score(*args) == stress_score(*args, monthly_income=None)
+    assert stress_score(*args) == stress_score(*args, monthly_income=Decimal("0"))
+
+
+def test_spending_more_than_income_is_maximum_spend_stress():
+    score = stress_score(
+        Decimal("1000"), Decimal("9000"), 0, monthly_income=Decimal("5000")
+    )
+    # savings component 0, spend component 100 -> 40 % weight
+    assert score == 40
+
+
+def test_goal_forecast_beyond_ten_years_is_not_a_forecast():
+    # ₹45 000 at ₹1.53 a month would be "July 4442": report it as unpredictable.
+    assert (
+        goal_forecast(Decimal("45000"), Decimal("1.53"), Decimal("1.53"))
+        == GOAL_UNREACHABLE_DATE
+    )
+    # Just inside the limit still gets a date.
+    inside = goal_forecast(Decimal("12000"), Decimal("0"), Decimal("100"))
+    assert inside != GOAL_UNREACHABLE_DATE
+    assert inside <= datetime.date.today() + datetime.timedelta(days=3650)

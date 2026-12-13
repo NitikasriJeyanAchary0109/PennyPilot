@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { ArrowLeft, Bell, CheckCheck, Clock } from "lucide-react-native";
+import { Bell, CheckCheck, Clock, Trash2, X } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { apiService, getErrorMessage } from "../../services/api";
 import { Notification } from "../../types";
+import { Alert, confirmAction } from "../../utils/dialogs";
 import {
   ScreenContainer,
+  Header,
   Card,
   Chip,
   Skeleton,
@@ -55,7 +57,6 @@ export const NotificationsScreen = () => {
   const handleMarkAsRead = async (notifId: number) => {
     triggerHaptic();
     try {
-      // Optimistically update UI
       setNotifications((prev) =>
         prev.map((n) => (n.notif_id === notifId ? { ...n, status: "read" } : n))
       );
@@ -77,80 +78,113 @@ export const NotificationsScreen = () => {
     }
   };
 
+  const handleDelete = async (notifId: number) => {
+    triggerHaptic();
+    const before = notifications;
+    setNotifications((prev) => prev.filter((n) => n.notif_id !== notifId));
+    try {
+      await apiService.deleteNotification(notifId);
+    } catch (e: any) {
+      setNotifications(before);
+      Alert.alert("Couldn't remove it", getErrorMessage(e, "Please try again."));
+    }
+  };
+
+  const handleClearAll = async () => {
+    triggerHaptic();
+    const ok = await confirmAction(
+      "Clear all notifications?",
+      "This removes every notification. It can't be undone.",
+      "Clear all"
+    );
+    if (!ok) return;
+    try {
+      await apiService.clearNotifications();
+      setNotifications([]);
+    } catch (e: any) {
+      Alert.alert("Couldn't clear", getErrorMessage(e, "Please try again."));
+    }
+  };
+
   const unreadCount = notifications.filter((n) => n.status !== "read").length;
 
   return (
     <ScreenContainer
       refreshing={refreshing}
       onRefresh={handleRefresh}
-      className="pt-2 pb-8"
+      className="pt-2"
     >
-      {/* Header Bar */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center">
-          <TouchableOpacity
-            onPress={() => {
-              triggerHaptic();
-              navigation.goBack();
-            }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center mr-3 shadow-card"
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <ArrowLeft size={20} color="#144a32" />
-          </TouchableOpacity>
-          <View>
-            <Text className="text-lg font-bold text-text-primary font-sans">
-              Notifications
-            </Text>
-            {unreadCount > 0 && (
-              <Text className="text-[11px] text-text-muted font-sans">
-                {unreadCount} unread update{unreadCount > 1 ? "s" : ""}
+      <Header
+        title="Notifications"
+        subtitle={
+          unreadCount > 0
+            ? `${unreadCount} unread update${unreadCount > 1 ? "s" : ""}`
+            : "Budget & milestone alerts"
+        }
+        onBack={() => {
+          triggerHaptic();
+          navigation.goBack();
+        }}
+        backLabel="Back"
+        showLogo
+        logoSize={60}
+        showNotification={false}
+        className="mb-1"
+      />
+
+      {(notifications.length > 0 || unreadCount > 0) && (
+        <View className="flex-row gap-2 mb-3">
+          {notifications.length > 0 && (
+            <TouchableOpacity
+              onPress={handleClearAll}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="flex-row items-center px-3 py-1.5 rounded-full bg-surface border-[1.5px] border-danger"
+              accessibilityRole="button"
+              accessibilityLabel="Clear all notifications"
+            >
+              <Trash2 size={13} color="#ba1a1a" />
+              <Text className="text-xs font-londrina text-danger ml-1.5">Clear</Text>
+            </TouchableOpacity>
+          )}
+          {unreadCount > 0 && (
+            <TouchableOpacity
+              onPress={handleMarkAllRead}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="flex-row items-center px-3 py-1.5 rounded-full bg-sage-light border-[1.5px] border-primary"
+              accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
+            >
+              <CheckCheck size={13} color="#144a32" />
+              <Text className="text-xs font-londrina text-primary ml-1.5">
+                Read all
               </Text>
-            )}
-          </View>
+            </TouchableOpacity>
+          )}
         </View>
+      )}
 
-        {unreadCount > 0 && (
-          <TouchableOpacity
-            onPress={handleMarkAllRead}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="flex-row items-center px-3 py-2 rounded-xl bg-sage-light border border-border"
-            accessibilityRole="button"
-            accessibilityLabel="Mark all notifications as read"
-          >
-            <CheckCheck size={14} color="#144a32" />
-            <Text className="text-xs font-bold text-primary font-sans ml-1.5">
-              Read all
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Content */}
       {error && (
-        <Card variant="peach" padding="md" className="mb-3">
-          <Text className="text-xs text-text-secondary font-sans">{error}</Text>
+        <Card variant="sage" padding="md" className="mb-3">
+          <Text className="text-xs text-primary font-londrina">{error}</Text>
         </Card>
       )}
 
       {loading && notifications.length === 0 ? (
-        <View className="space-y-3 py-4">
-          <Skeleton width="100%" height={88} className="rounded-card mb-3" />
-          <Skeleton width="100%" height={88} className="rounded-card mb-3" />
-          <Skeleton width="100%" height={88} className="rounded-card" />
+        <View className="gap-2.5 py-2">
+          <Skeleton width="100%" height={84} className="rounded-[18px]" />
+          <Skeleton width="100%" height={84} className="rounded-[18px]" />
+          <Skeleton width="100%" height={84} className="rounded-[18px]" />
         </View>
       ) : notifications.length === 0 && !error ? (
-        <Card variant="default" padding="lg" className="my-6 shadow-card">
+        <Card variant="default" padding="lg" className="my-3">
           <EmptyState
             title="All caught up!"
             description="You have no notifications. You'll be alerted here when a goal is reached, a budget is exceeded, or a withdrawal is recorded."
-            icon={<Bell size={32} color="#144a32" />}
+            icon={<Bell size={30} color="#144a32" />}
           />
         </Card>
       ) : notifications.length === 0 ? null : (
-        <View className="space-y-3">
+        <View className="gap-2.5">
           {notifications.map((item) => {
             const isUnread = item.status !== "read";
             const dateStr = item.created_at
@@ -167,33 +201,24 @@ export const NotificationsScreen = () => {
                 key={item.notif_id}
                 onPress={() => isUnread && handleMarkAsRead(item.notif_id)}
                 activeOpacity={0.8}
-                className="mb-3"
                 accessibilityRole="button"
                 accessibilityLabel={`${item.title}: ${item.message}`}
               >
-                <Card
-                  variant={isUnread ? "peach" : "default"}
-                  padding="md"
-                  className={`shadow-card ${isUnread ? "border-gold/40" : ""}`}
-                >
-                  <View className="flex-row items-start justify-between mb-1.5">
+                <Card variant={isUnread ? "sage" : "default"} padding="md">
+                  <View className="flex-row items-start justify-between mb-1">
                     <View className="flex-row items-center flex-1 mr-2">
                       <View
-                        className={`w-8 h-8 rounded-full items-center justify-center mr-2.5 ${
-                          isUnread ? "bg-primary" : "bg-sage-light"
+                        className={`w-8 h-8 rounded-full items-center justify-center mr-2.5 border border-primary ${
+                          isUnread ? "bg-primary" : "bg-sage-tint"
                         }`}
                       >
                         <Bell
-                          size={15}
+                          size={14}
                           color={isUnread ? "#ffffff" : "#144a32"}
                         />
                       </View>
                       <Text
-                        className={`text-sm flex-1 font-sans ${
-                          isUnread
-                            ? "font-bold text-text-primary"
-                            : "font-semibold text-text-secondary"
-                        }`}
+                        className="text-[16px] flex-1 font-londrina text-primary"
                         numberOfLines={1}
                       >
                         {item.title}
@@ -203,20 +228,29 @@ export const NotificationsScreen = () => {
                     {isUnread && (
                       <Chip
                         label="New"
-                        variant="warning"
+                        variant="success"
                         className="py-0 px-2 h-5"
                       />
                     )}
+                    <TouchableOpacity
+                      onPress={() => handleDelete(item.notif_id)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      className="ml-2"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove notification: ${item.title}`}
+                    >
+                      <X size={16} color="#355f4d" />
+                    </TouchableOpacity>
                   </View>
 
-                  <Text className="text-xs text-text-secondary font-sans leading-relaxed pl-10 mb-2">
+                  <Text className="text-xs text-text-secondary font-londrina-light leading-snug pl-10 mb-1.5">
                     {item.message}
                   </Text>
 
                   {dateStr ? (
                     <View className="flex-row items-center pl-10">
-                      <Clock size={11} color="#666e69" />
-                      <Text className="text-[11px] text-text-muted font-sans ml-1">
+                      <Clock size={11} color="#6b726c" />
+                      <Text className="text-xs text-text-muted font-londrina-light ml-1">
                         {dateStr}
                       </Text>
                     </View>

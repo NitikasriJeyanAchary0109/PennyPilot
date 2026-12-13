@@ -1,6 +1,8 @@
 import asyncio
+import hashlib
 import logging
 from contextlib import asynccontextmanager
+from typing import Optional
 
 import uvicorn
 from app.config import assert_production_ready, settings
@@ -14,8 +16,6 @@ from app.routers import (
     calculations,
     chat,
     coach,
-    dream,
-    forecast,
     goals,
     negotiator,
     notifications,
@@ -70,9 +70,13 @@ app = FastAPI(
 # ==========================
 # Session Middleware
 # ==========================
+# Signs only the temporary cookie of the browser Google sign-in. It uses its own
+# key derived from the JWT secret, so the two never share a key.
 app.add_middleware(
     SessionMiddleware,
-    secret_key=settings.JWT_SECRET,
+    secret_key=hashlib.sha256(
+        f"session-cookie:{settings.JWT_SECRET}".encode()
+    ).hexdigest(),
 )
 
 # ==========================
@@ -87,10 +91,19 @@ origins = [
     if o.strip() and o.strip() != "*"
 ]
 
+
+def local_dev_origin_regex(environment: str) -> Optional[str]:
+    """Any localhost port is allowed for local development only; production serves
+    just the origins listed in ALLOWED_ORIGINS."""
+    if environment == "production":
+        return None
+    return r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origin_regex=local_dev_origin_regex(settings.ENVIRONMENT),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -131,13 +144,11 @@ app.include_router(goals.router, prefix="/api")
 app.include_router(roundups.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(negotiator.router, prefix="/api")
-app.include_router(forecast.router, prefix="/api")
 app.include_router(wellness.router, prefix="/api")
 app.include_router(savings.router, prefix="/api")
 app.include_router(budgets.router, prefix="/api")
 app.include_router(calculations.router, prefix="/api")
 app.include_router(coach.router, prefix="/api")
-app.include_router(dream.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(advisor.router, prefix="/api")

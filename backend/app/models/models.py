@@ -46,6 +46,9 @@ class User(Base):
         nullable=False,
     )
 
+    # Fixed round-up step in whole rupees (1-500); NULL = the default smart rule.
+    roundup_step = Column(Integer, nullable=True)
+
     created_at = Column(
         DateTime,
         default=datetime.datetime.utcnow,
@@ -58,6 +61,10 @@ class User(Base):
         onupdate=datetime.datetime.utcnow,
         nullable=False,
     )
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
 
     # Relationships
 
@@ -113,6 +120,29 @@ class User(Base):
 # ==========================================================
 # USER SESSION
 # ==========================================================
+
+
+class PasswordReset(Base):
+    """One-time password-reset code. Only a SHA-256 hash of the code is stored."""
+
+    __tablename__ = "password_resets"
+
+    reset_id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    token_hash = Column(String, unique=True, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    expires_at = Column(DateTime, nullable=False)
+
+    used_at = Column(DateTime)
 
 
 class UserSession(Base):

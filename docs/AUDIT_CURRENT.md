@@ -4,6 +4,88 @@ Point-in-time audit of branch `ui-pennypilot` at commit `08231ca18` (2026-10-23)
 This is a fresh pass over the code *as it is now*; the history of what was fixed earlier is in
 [`AUDIT_REPORT.md`](AUDIT_REPORT.md). Ratings are my judgement, backed by the evidence in §2.
 
+> **Update 2026-11-08 — remediation pass.** Every Medium and Low finding below was worked on; §0 says exactly
+> what was fixed, what was only partly fixed and what was deliberately left. The findings in §3 are kept as written
+> (they describe the code *before* this pass) so the history stays readable.
+
+---
+
+## 0. Status after the remediation pass
+
+Verified: ruff, black, mypy clean · **419 backend tests** (was 168) pass on SQLite **and** on PostgreSQL 18 (99 % line coverage) ·
+`pip-audit` reports no known vulnerabilities · `tsc` clean · **159 Jest tests** (was 34) · web bundle builds ·
+migrations 001–011 build exactly the model schema on PostgreSQL (`check_schema.py`, re-run is a no-op).
+Also checked by hand in the web app: password reset, change-password screen, category correction for a whole
+merchant, goal edit/delete screen and the on-track card.
+
+| # | Was | Now | What was done / what is left |
+|---|---|---|---|
+| A1 | Medium | **Fixed** | `python-multipart` 0.0.20 → 0.0.33. It needs Python ≥ 3.10, so the Docker image, CI and tooling moved from 3.9 to 3.11. |
+| A2 | Low–Med | **Fixed** | `python-jose` replaced by `PyJWT` 2.15.1 (same HS256 tokens, so existing sessions keep working). `types-python-jose` dropped. |
+| A3 | Low | **Fixed** | `python-dotenv` 1.2.4. |
+| A4 | Medium | **Mostly fixed** | `axios` → 1.21.0 (shipped in the app); `npm audit fix` plus overrides for `postcss` and `decode-uri-component`. 70 → **21** findings left (7 low, 13 moderate, 1 high), all build tooling that needs a major Expo SDK upgrade; `image-size` (Metro) was not overridden because its fix is a major version of a package Metro pins. None of it is in the shipped bundle. |
+| — | new | **Fixed** | `pip-audit` also flagged `starlette` and `authlib` (newer advisories). Upgraded: FastAPI 0.162.2, Starlette 1.10.0, Authlib 1.9.5. |
+| A5 | Medium | **Mostly fixed** | Per-address throttling on sign-up (every attempt), Google sign-in and refresh (failures), plus the new reset and change-password endpoints. Still open: sign-up answers "already exists" (throttled, not hidden), no e-mail verification, and the counters are in-process. |
+| A6 | Low | **Fixed (b)** | The session cookie used for browser Google sign-in now has its own key derived from the JWT secret. (a) needed nothing. |
+| A7 | Low | **Fixed** | The "any localhost origin" CORS rule is only added outside production. |
+| A8 | Low | **Fixed** | Change-password (signs out other devices), forgot/reset password by one-time e-mailed code (hashed, 30 min, single use, signs out everywhere), and "Sign out of all devices" in Profile. Production needs SMTP settings; without them the code is logged in development only. |
+| A9 | Info | Accepted | Unchanged (deliberately strict). |
+| B1 | Medium | **Fixed** | Edit/delete a goal (saved money moves back to general savings), edit merchant/category of a transaction (optionally for every transaction from that merchant), delete a transaction (its round-up is reversed). The app does not learn from corrections for later imports. |
+| B2 | Low | **Fixed** | Notifications can be removed one by one or cleared. No preferences screen. |
+| B3 | Low | **Fixed** | With recorded income the stress score is relative to it (saving 20 % of income is healthy; spending all of it is the cap). Without income the fixed benchmarks apply and the summary says so. |
+| C1 | Medium | **Fixed** | `apply_roundup_if_eligible` moved from `rule_engine.py` to `services/ledger.py`; the rule engine no longer touches the database. |
+| C2 | Low | **Fixed** | Deleted the unused endpoints (`POST /forecast`, `POST /stress/`, `GET /goal/{id}/forecast`, `/calculations/net-savings-rate`, `/round-up-projection`, `/stress-score`) with their tests and the unused app methods; the goal screen now shows `goal-feasibility` (weekly amount needed). Anything else of that kind that turns up should be deleted rather than kept. |
+| C3 | Low | **Fixed** | Stale "Member 1" comments and the unused JWT refresh helpers removed. |
+| C4 | Low | **Fixed** | `rule_engine.py` 797 → 480 lines (the spending profile moved to `services/spending_profile.py`, the manual sanity-check block was dropped because unit and property tests cover it). `HomeScreen.tsx` 716 → ~500 lines, with the sandbox, log-purchase and recent-transactions cards in `screens/student/home/`. `SubscriptionNegotiatorScreen.tsx` (643) was left alone. |
+| E1 | Medium | **Fixed** | `COPY . /app` had no `backend/.dockerignore`, so `.env`, local `*.db` files and `venv/` were baked into the image. Added the ignore file (tests/dev tooling excluded too). |
+| E2 | Medium | **Fixed** | Behind Caddy every request looked like it came from Caddy's container, so per-IP rate limits shared one bucket and audit rows held the wrong address. Uvicorn now runs with `--proxy-headers --forwarded-allow-ips '*'`; safe only while port 8000 stays unpublished (noted in the Dockerfile). Guarded by `tests/test_deployment_files.py`. Not run against a real Caddy. |
+| D1 | Medium | **Fixed** | CI now runs the whole suite on the PostgreSQL service as well (`TEST_DATABASE_URL`). Running it locally on PostgreSQL found one test inserting rows for a user that doesn't exist (SQLite ignores foreign keys); fixed. |
+| D2 | Low | **Fixed** | `google_auth.py` is covered on every rejection path; token validation, health check, DB session lifecycle and start-up are covered; total backend coverage is 96 %. |
+| D3 | Low | **Fixed** | Screen-level tests (React Native Testing Library): Home and its three cards, Transactions, Forgot/Change password, Notifications, Goal detail, Chat, Spending habits, Sign in, Register, Create goal, Goals list, Insights, Budgets, Withdrawal, Negotiator, Profile, Round-up tracker and every onboarding screen, plus `AuthContext`. Every student screen now has a screen-level test (the unused `GoalsDashboardScreen` re-export was deleted). Writing the Round-up tracker tests exposed a race: switching period before the first load finished let the older, slower response overwrite the newer figures; the screen now ignores any response that isn't the latest request. The same race existed in two more places and is fixed the same way: the Transactions search (results for "sw" arriving after "swiggy" replaced the list) and the Insights AI summary (wording for an older report arriving after a refresh replaced the new report's summary, so the text could quote a score no longer on screen). Each has a test that failed before the fix. Screen tests also flaked on a heavily loaded machine: the library's async wait is now 5 s (`frontend/test/setup.js`), and the Negotiator pause tests wait for the button to be enabled instead of pressing it while still disabled. |
+
+**UI polish pass (2026-11-10):** every main screen was reviewed at phone width in the web build and fixed where
+needed — Chat had no title and an invisible send button; the Insights label was truncated; the goal screen showed
+"July 4442" (forecasts beyond ten years are now reported as unpredictable) and a broken row; Home put the sandbox
+above the main "log a purchase" flow; Spending Habits mixed decimal styles and always said "Continue"; the in-progress
+month was dragging the monthly averages down (it is now left out when enough other months exist); the demo account
+lacked budgets and this month's income. README screenshots were retaken and the README's overstated claims
+(WCAG "certified", round-up tiers, "multi-step" emergency modals) were corrected; `docs/DEMO_SCRIPT.md` is new.
+
+**Second UI pass (2026-11-15), the screens the first pass skipped:** the Register password field showed what was
+typed (the shared `Input` only hid text for `isPassword`, not `secureTextEntry`; it now honours both), its fields
+were double height, and a new account had to sign in again (it is now signed in straight away). Raw validator text
+("The part after the @-sign is a special-use…") reached the user; it now reads "Enter a valid email address".
+Enter submits sign-in and sign-up, and web inputs no longer draw a second square focus box. The onboarding
+welcome had an off-palette image covering its own text; it now uses the brand illustration and explains the three
+steps. Create goal said "Step 2", saved the chip's emoji into the goal name and promised a "pause deposits" feature
+that doesn't exist. The Goals tab and goal screen still said "Dream Engine" (a deleted feature) and now show which
+goal is receiving round-ups. The withdrawal screen offered ₹500/₹1,000 chips with ₹2.30 available, pushed the ₹
+sign off-screen on web, and implied money is moved (it isn't). Covered by `src/__tests__/onboarding.test.tsx`.
+
+**Test pass (2026-11-16):** 75 backend and 23 frontend tests were added for behaviour that had none:
+ownership boundaries for every record endpoint (`test_ownership_boundaries.py`), ledger rules
+(`test_ledger_rules.py`), what the model is sent and how each AI feature fails (`test_ai_context.py`), Google
+callback rejections and account linking (`test_google_signin.py`), wellness reasons and edit validation
+(`test_scores_and_validation.py`), API-level user journeys (`test_user_journeys.py`), and screen tests for Sign in,
+Insights, Budgets and Withdrawal (`login.test.tsx`, `money.test.tsx`). Doing so exposed a **test-isolation bug**:
+`test_budgets.py`, `test_transactions.py` and `test_new_features.py` replaced `require_student` with "always user 1"
+(two of them at import time) and never restored it, so the first test of each later module ran with authentication
+switched off. The shared `client` fixture now starts from the real dependencies and those modules clean up after
+themselves. Also noticed: `apiService.manualSave` (no caller) omits the `source` field that `/savings/manual`
+requires, so it would get a 422 if anything used it.
+
+A second pass the same day added 26 backend tests (negotiator purchase/pause impact wording, subscription
+detection, savings-ledger edit rules, goal creation limits, CSV edge cases: `test_impact_and_ledger_edits.py`) and 27
+frontend tests (`authContext.test.tsx` for session restore/sign-in/sign-out, `setup-and-negotiator.test.tsx` for the
+onboarding screens and the Negotiator).
+
+**A bug found along the way (not in the original audit):** on the web build `Alert.alert` does nothing, so Sign Out,
+Delete budget and every error pop-up silently did nothing. All screens now use a shared dialog helper that uses the
+browser's `alert` / `confirm` on web (tested).
+
+**Operational notes:** rebuild the Docker image (Python 3.11, new dependencies) and recreate the repo-root `.venv` on
+Python ≥ 3.10; migration 010 adds the `password_resets` table.
+
 ---
 
 ## 1. Scorecard
@@ -12,11 +94,11 @@ This is a fresh pass over the code *as it is now*; the history of what was fixed
 |---|---|---|
 | **Money correctness** | 🟢 Good | Deterministic `Decimal` rule engine, property-tested; budgets, scores and projections use real windows; ledger can't go negative or be edited directly. |
 | **Honesty of the UI** | 🟢 Good | No API call returns substitute data on failure (enforced by Jest tests); simulated rows are labelled; limits of the product (no bank, no money movement) are stated in the UI. |
-| **Authentication** | 🟡 Solid, gaps remain | 15-min access tokens, rotating refresh with replay detection, session-wide logout, login throttling, Google ID-token verification. Gaps: no throttling on register / Google / refresh, no password reset. |
-| **Dependencies** | 🔴 Needs attention | Known advisories in `python-multipart` (6), `python-jose`, `python-dotenv`, and in frontend `axios` (runtime) plus 70 npm findings overall (mostly build tooling). See A1–A4. |
-| **Data / deployment** | 🟢 Good | Migrations 001–008 build exactly the model schema on PostgreSQL (checked by `scripts/check_schema.py`, wired into CI); container migrates on start; production refuses a default JWT secret. |
-| **Test coverage** | 🟡 Good backend, thin frontend | Backend 168 tests, 93 % line coverage. Frontend: 30 unit tests on the API/session layer only; no screen/component tests. Tests run on SQLite. |
-| **Maintainability** | 🟡 Fair | Clear layering, but dead API surface, a legacy DB-touching helper inside the "pure" rule engine, stale TODOs, and no UI for several implemented features. |
+| **Authentication** | 🟢 Good | 15-min access tokens, rotating refresh with replay detection, session-wide logout, throttling on login / sign-up / Google / refresh / reset, Google ID-token verification, password change and e-mail reset. Gaps: in-process throttle counters, no e-mail verification at sign-up. |
+| **Dependencies** | 🟡 Better | Python audit clean; `axios` fixed; 21 npm findings remain, all build tooling behind a major Expo SDK upgrade. |
+| **Data / deployment** | 🟢 Good | Migrations 001–011 build exactly the model schema on PostgreSQL (checked by `scripts/check_schema.py`, wired into CI); container migrates on start; production refuses a default JWT secret. |
+| **Test coverage** | 🟢 Good backend, growing frontend | Backend 419 tests on SQLite and PostgreSQL, 99 % line coverage, including API-level user journeys. Frontend: 159 tests (API/session layer, auth context and every student screen). |
+| **Maintainability** | 🟡 Fair | Layering restored (rule engine is pure again), stale code removed. Still: a few unused endpoints and two oversized files. |
 
 ---
 

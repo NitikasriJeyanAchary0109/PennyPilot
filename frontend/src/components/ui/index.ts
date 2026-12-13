@@ -9,8 +9,10 @@ export { ErrorState } from "./ErrorState";
 export { Skeleton } from "./Skeleton";
 export { Header } from "./Header";
 export { ScreenContainer } from "./ScreenContainer";
+export { OnboardingProgressBar } from "./OnboardingProgressBar";
 export {
   PennyPilotLogoIcon,
   SavingsJarIllustration,
   PottedPlantIcon,
 } from "./SvgPlaceholders";
+export * from "./StitchIcons";

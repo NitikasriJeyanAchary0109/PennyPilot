@@ -1,11 +1,22 @@
 import React from "react";
-import { View, Text, Image, TouchableOpacity, Alert } from "react-native";
-import { TrendingUp, Coins, Target, ArrowRight } from "lucide-react-native";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Alert } from "../../utils/dialogs";
+import { ArrowRight } from "lucide-react-native";
 import { useAuth } from "../../hooks/useAuth";
 import { getErrorMessage } from "../../services/api";
-import { ScreenContainer } from "../../components/ui/ScreenContainer";
-import { Button } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
+import {
+  ScreenContainer,
+  OnboardingProgressBar,
+  Button,
+  Card,
+  Header,
+} from "../../components/ui";
+
+const STEPS = [
+  { title: "Set a goal", body: "A laptop, a trip, an emergency fund." },
+  { title: "Log or import spending", body: "Add purchases, or a bank statement CSV." },
+  { title: "Round-ups fill the goal", body: "₹127.60 becomes ₹128 — the ₹0.40 is saved." },
+];
 
 export default function OnboardingSetupScreen({ navigation }: { navigation: any }) {
   const { completeOnboarding } = useAuth();
@@ -19,98 +30,78 @@ export default function OnboardingSetupScreen({ navigation }: { navigation: any 
   };
 
   return (
-    <ScreenContainer scrollable={true} className="justify-between py-6">
-      {/* Brand Header */}
-      <View className="items-center pt-2 pb-4">
-        <Text className="font-sans font-bold text-2xl text-primary tracking-tight">
-          Penny Pilot
-        </Text>
-        <Text className="font-sans text-xs text-text-secondary mt-0.5">
-          Student Financial Companion
-        </Text>
-      </View>
+    <ScreenContainer maxWidth={390} contentContainerClassName="py-3">
+      <OnboardingProgressBar progress={45} />
 
-      {/* Hero Illustration & Welcome */}
-      <View className="items-center my-4">
-        <View className="relative w-56 h-56 items-center justify-center rounded-full bg-primary-tint/60 border border-primary/10">
-          <Image
-            source={require("../../../assets/illustrations/onboarding.png")}
-            className="w-44 h-44"
-            resizeMode="contain"
-            accessibilityLabel="Penny Pilot student onboarding illustration"
-          />
+      <Header
+        title="Welcome aboard"
+        subtitle="Spare change from everyday spending, saved toward something you want."
+        showLogo
+        logoSize={72}
+        showNotification={false}
+        className="mb-2"
+      />
 
-          {/* Floating badge 1: Trend */}
-          <View className="absolute right-1 top-3 w-11 h-11 items-center justify-center rounded-2xl border border-border bg-surface shadow-sm">
-            <TrendingUp size={22} color="#144a32" />
-          </View>
-
-          {/* Floating badge 2: Savings Coins */}
-          <View className="absolute bottom-3 left-1 w-11 h-11 items-center justify-center rounded-2xl border border-border bg-surface shadow-sm">
-            <Coins size={22} color="#a88544" />
-          </View>
-        </View>
-
-        <View className="mt-8 items-center px-4">
-          <Text className="font-sans font-extrabold text-2xl text-text text-center tracking-tight">
-            Welcome to Penny Pilot
+      {/* How round-ups work card */}
+      <Card variant="default" padding="md" className="mb-4">
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-[18px] font-londrina text-primary">
+            How it works
           </Text>
-          <Text className="mt-2 text-center font-sans text-sm text-text-secondary leading-relaxed max-w-[300px]">
-            Master your student budget, automate spare change savings, and reach your goals effortlessly.
-          </Text>
+          <View className="px-2.5 py-0.5 rounded-full bg-sage-light border border-primary">
+            <Text className="text-xs font-londrina text-primary">3 simple steps</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Feature Highlights Card */}
-      <Card variant="default" className="p-4 mx-1 mb-6">
-        <View className="flex-row items-center justify-around">
-          <View className="items-center">
-            <View className="w-10 h-10 rounded-full bg-primary-tint items-center justify-center mb-1.5">
-              <Target size={18} color="#144a32" />
+        {STEPS.map((step, index) => (
+          <View
+            key={step.title}
+            className={`flex-row items-start ${
+              index < STEPS.length - 1 ? "mb-3 pb-3 border-b border-border-light" : ""
+            }`}
+          >
+            <View className="w-8 h-8 rounded-full bg-sage-light border border-primary items-center justify-center mr-3">
+              <Text className="text-sm font-londrina text-primary">{index + 1}</Text>
             </View>
-            <Text className="font-sans font-semibold text-xs text-text">Smart Goals</Text>
-            <Text className="font-sans text-[11px] text-text-secondary">Target tracking</Text>
-          </View>
-          <View className="w-[1px] h-8 bg-border" />
-          <View className="items-center">
-            <View className="w-10 h-10 rounded-full bg-gold-light items-center justify-center mb-1.5">
-              <Coins size={18} color="#a88544" />
+            <View className="flex-1">
+              <Text className="text-[16px] font-londrina text-primary">
+                {step.title}
+              </Text>
+              <Text className="text-[13px] text-text-muted font-londrina-light mt-0.5">
+                {step.body}
+              </Text>
             </View>
-            <Text className="font-sans font-semibold text-xs text-text">Micro Savings</Text>
-            <Text className="font-sans text-[11px] text-text-secondary">Roundup spares</Text>
           </View>
-        </View>
+        ))}
       </Card>
 
       {/* Action Buttons */}
-      <View className="w-full gap-3 px-1">
+      <View className="w-full gap-3">
         <Button
-          title="Set a Goal First"
+          title="Set a goal first"
           onPress={() => navigation.navigate("CreateGoal")}
           variant="primary"
           size="lg"
           rightIcon={<ArrowRight size={18} color="#ffffff" />}
-          accessibilityLabel="Set a Goal First"
         />
 
         <Button
-          title="Tell Us About Your Spending"
+          title="Tell us about your spending"
           onPress={() => navigation.navigate("SpendingEntryChoice")}
           variant="secondary"
           size="lg"
-          accessibilityLabel="Tell Us About Your Spending"
         />
 
         <TouchableOpacity
           onPress={handleSkip}
           activeOpacity={0.7}
           hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-          className="items-center justify-center min-h-[44px] mt-1"
+          className="items-center justify-center min-h-[44px]"
           accessibilityRole="button"
           accessibilityLabel="Skip for now"
         >
-          <Text className="font-sans font-medium text-xs text-text-secondary">
-            Skip for now and explore dashboard
+          <Text className="font-londrina text-sm text-text-secondary underline">
+            Skip for now and explore the app
           </Text>
         </TouchableOpacity>
       </View>

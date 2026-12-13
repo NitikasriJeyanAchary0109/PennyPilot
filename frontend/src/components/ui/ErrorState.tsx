@@ -20,28 +20,28 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <View
-      className={`items-center justify-center py-6 px-4 bg-danger-light/30 border border-danger/30 rounded-card my-3 ${className}`}
+      className={`items-center justify-center py-5 px-4 bg-sage-light border-[1.5px] border-primary rounded-[18px] my-3 ${className}`}
       style={style}
       accessibilityRole="alert"
       {...rest}
     >
-      <View className="w-10 h-10 rounded-full bg-danger/10 items-center justify-center mb-2">
-        <AlertCircle size={22} color="#b91c1c" />
+      <View className="w-10 h-10 rounded-full bg-surface border border-primary items-center justify-center mb-2">
+        <AlertCircle size={20} color="#144a32" />
       </View>
-      <Text className="text-sm font-bold text-danger text-center mb-1">
+      <Text className="text-lg font-londrina text-primary text-center mb-1">
         {title}
       </Text>
-      <Text className="text-xs text-text-secondary text-center max-w-[280px] mb-3">
+      <Text className="text-sm font-londrina-light text-text-secondary text-center max-w-[280px] mb-3">
         {message}
       </Text>
       {onRetry && (
         <Button
           title="Try Again"
           onPress={onRetry}
-          variant="secondary"
+          variant="primary"
           size="sm"
           fullWidth={false}
-          leftIcon={<RefreshCw size={14} color="#144a32" />}
+          leftIcon={<RefreshCw size={14} color="#ffffff" />}
         />
       )}
     </View>

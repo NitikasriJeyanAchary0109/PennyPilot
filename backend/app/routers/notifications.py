@@ -72,3 +72,40 @@ def mark_notification_as_read(
     db.commit()
     db.refresh(notification)
     return notification
+
+
+@router.delete("/{notif_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_notification(
+    notif_id: int,
+    current_user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """Remove one notification."""
+    deleted = (
+        db.query(Notification)
+        .filter(
+            Notification.notif_id == notif_id,
+            Notification.user_id == current_user.user_id,
+        )
+        .delete(synchronize_session=False)
+    )
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found."
+        )
+    db.commit()
+    return None
+
+
+@router.delete("/")
+def clear_notifications(
+    current_user: User = Depends(require_student), db: Session = Depends(get_db)
+):
+    """Remove every notification of the signed-in student."""
+    removed = (
+        db.query(Notification)
+        .filter(Notification.user_id == current_user.user_id)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"removed": removed}
