@@ -49,6 +49,8 @@ import { Input } from "../components/ui/Input";
 import RegisterScreen from "../screens/auth/RegisterScreen";
 import CreateGoalScreen from "../screens/student/CreateGoalScreen";
 import GoalsScreen from "../screens/student/GoalsScreen";
+import OnboardingSetupScreen from "../screens/student/OnboardingSetupScreen";
+import { Alert } from "../utils/dialogs";
 
 const api = apiService as jest.Mocked<typeof apiService>;
 
@@ -106,12 +108,18 @@ describe("RegisterScreen", () => {
 });
 
 describe("CreateGoalScreen", () => {
-  it("saves a quick pick with its plain title, not the emoji on the chip", async () => {
+  it("fills only goal name on quick pick without auto-entering target amount", async () => {
     api.createGoal.mockResolvedValue({} as any);
     mockCompleteOnboarding.mockResolvedValue(undefined);
     render(<CreateGoalScreen navigation={{ goBack: jest.fn() }} />);
 
     fireEvent.press(screen.getByLabelText(/^New laptop/));
+    const goalNameInput = screen.getByLabelText("Goal name");
+    const targetInput = screen.getByLabelText("Target amount in Rupees");
+    expect(goalNameInput.props.value).toBe("New laptop");
+    expect(targetInput.props.value).toBe("");
+
+    fireEvent.changeText(targetInput, "50000");
     fireEvent.press(screen.getByText("Create goal and finish setup"));
 
     await waitFor(() =>
@@ -134,5 +142,41 @@ describe("GoalsScreen", () => {
     expect(screen.getAllByText("Receiving round-ups")).toHaveLength(1);
     expect(screen.getByText("Reached")).toBeTruthy();
     expect(screen.getByText("Goals")).toBeTruthy();
+  });
+});
+
+describe("OnboardingSetupScreen", () => {
+  it.each([
+    ["Set a goal first", "CreateGoal"],
+    ["Tell us about your spending", "SpendingEntryChoice"],
+  ])("'%s' opens %s", (button, route) => {
+    const navigate = jest.fn();
+    render(<OnboardingSetupScreen navigation={{ navigate }} />);
+
+    fireEvent.press(screen.getByText(button));
+
+    expect(navigate).toHaveBeenCalledWith(route);
+    expect(mockCompleteOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("skipping finishes onboarding on the server", async () => {
+    mockCompleteOnboarding.mockResolvedValue(undefined);
+    render(<OnboardingSetupScreen navigation={{ navigate: jest.fn() }} />);
+
+    fireEvent.press(screen.getByLabelText("Skip for now"));
+
+    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it("explains instead of failing silently when skipping is refused", async () => {
+    mockCompleteOnboarding.mockRejectedValue(new Error("offline"));
+    render(<OnboardingSetupScreen navigation={{ navigate: jest.fn() }} />);
+
+    fireEvent.press(screen.getByLabelText("Skip for now"));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith("Couldn't continue", "Please try again.")
+    );
   });
 });

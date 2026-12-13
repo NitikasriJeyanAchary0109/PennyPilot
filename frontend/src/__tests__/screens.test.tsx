@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(),
@@ -23,6 +23,7 @@ jest.mock("../services/api", () => ({
   getErrorMessage: (_e: any, fallback: string) => fallback,
   apiService: {
     getTransactions: jest.fn(),
+    createTransaction: jest.fn(),
     updateTransaction: jest.fn(),
     deleteTransaction: jest.fn(),
     forgotPassword: jest.fn(),
@@ -69,6 +70,31 @@ beforeEach(() => {
 });
 
 describe("TransactionsScreen", () => {
+  it("shows the latest search's results even when an earlier search answers last", async () => {
+    let finishEarlier: (rows: any) => void = () => {};
+    api.getTransactions.mockImplementation(((params: any) => {
+      if (params?.search === "sw") return new Promise((resolve) => (finishEarlier = resolve));
+      if (params?.search === "swiggy")
+        return Promise.resolve([tx({ trans_id: 2, merchant: "Swiggy" })]);
+      return Promise.resolve([tx()]);
+    }) as any);
+    render(<TransactionsScreen />);
+    await screen.findByText("Chai Point");
+    const box = screen.getByPlaceholderText("Search merchant or description");
+
+    fireEvent.changeText(box, "sw");
+    await waitFor(() =>
+      expect(api.getTransactions).toHaveBeenCalledWith(expect.objectContaining({ search: "sw" }))
+    );
+    fireEvent.changeText(box, "swiggy");
+    expect(await screen.findByText("Swiggy")).toBeTruthy();
+
+    await act(async () => finishEarlier([tx({ trans_id: 3, merchant: "Swiss Cafe" })]));
+
+    expect(screen.getByText("Swiggy")).toBeTruthy();
+    expect(screen.queryByText("Swiss Cafe")).toBeNull();
+  });
+
   it("lists transactions with their source and lets the category be corrected for every row of that merchant", async () => {
     api.getTransactions.mockResolvedValue([tx(), tx({ trans_id: 2, merchant: "Bookshop" })] as any);
     api.updateTransaction.mockResolvedValue(tx({ category: "Food" }) as any);
@@ -78,7 +104,8 @@ describe("TransactionsScreen", () => {
     expect(screen.getAllByText(/Imported/).length).toBeGreaterThan(0);
 
     fireEvent.press(screen.getByLabelText(/Chai Point, Shopping/));
-    fireEvent.press(await screen.findByText("Food"));
+    const foodChips = await screen.findAllByText("Food");
+    fireEvent.press(foodChips[foodChips.length - 1]);
     fireEvent.press(screen.getByLabelText(/Also change every other Chai Point/));
     fireEvent.press(screen.getByText("Save"));
 
@@ -93,11 +120,52 @@ describe("TransactionsScreen", () => {
 
     render(<TransactionsScreen />);
     fireEvent.press(await screen.findByLabelText(/Chai Point, Shopping/));
-    fireEvent.press(await screen.findByText("Food"));
+    const foodChips = await screen.findAllByText("Food");
+    fireEvent.press(foodChips[foodChips.length - 1]);
     fireEvent.press(screen.getByText("Save"));
 
     await waitFor(() =>
       expect(api.updateTransaction).toHaveBeenCalledWith(1, { category: "Food" }, false)
+    );
+  });
+
+  it("restricts Source and Search merchant to letters/strings and validates Amount (₹)", async () => {
+    api.getTransactions.mockResolvedValue([] as any);
+    api.createTransaction.mockResolvedValue(tx({ trans_id: 9, merchant: "Internship", type: "credit", category: "Income", amount: 5000 }) as any);
+
+    render(<TransactionsScreen />);
+    await screen.findByText("No transactions yet");
+
+    const searchBox = screen.getByPlaceholderText("Search merchant or description");
+    fireEvent.changeText(searchBox, "Tea123!");
+    expect(searchBox.props.value).toBe("Tea");
+    expect(screen.getByText("Search accepts letters and spaces only (no numbers or symbols).")).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("Log income"));
+    const sourceBox = screen.getByPlaceholderText("e.g. Monthly Allowance, Internship");
+    const amountBox = screen.getByPlaceholderText("e.g. 5000");
+
+    fireEvent.changeText(sourceBox, "Internship 2026!");
+    expect(sourceBox.props.value).toBe("Internship ");
+    expect(screen.getByText("Source accepts letters and spaces only (no numbers or symbols).")).toBeTruthy();
+
+    fireEvent.changeText(amountBox, "500.5.9abc");
+    expect(amountBox.props.value).toBe("500.59");
+    expect(screen.getByText("Enter a valid number in ₹ (digits and decimal only).")).toBeTruthy();
+
+    fireEvent.changeText(sourceBox, "Internship");
+    fireEvent.changeText(amountBox, "5000");
+    fireEvent.press(screen.getByText("Record income"));
+
+    await waitFor(() =>
+      expect(api.createTransaction).toHaveBeenCalledWith({
+        amount: 5000,
+        category: "Income",
+        merchant: "Internship",
+        description: "Internship",
+        type: "credit",
+        applyRoundup: false,
+      })
     );
   });
 

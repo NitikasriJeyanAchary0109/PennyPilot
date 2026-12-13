@@ -7,9 +7,18 @@ import {
   TextInputProps,
   Platform,
 } from "react-native";
-import { Eye, EyeOff, AlertCircle } from "lucide-react-native";
+import { AlertCircle } from "lucide-react-native";
+import { EyeDuotone } from "./StitchIcons";
 
 const WEB_NO_OUTLINE = { outlineStyle: "none" } as any;
+
+const STITCH_INPUT_SHADOW = {
+  shadowColor: "#000000",
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.14,
+  shadowRadius: 2,
+  elevation: 2,
+};
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -30,7 +39,7 @@ export const Input: React.FC<InputProps> = ({
   required = false,
   containerClassName = "",
   secureTextEntry,
-  placeholderTextColor = "#707773", // WCAG AA 4.59:1 on white inputs
+  placeholderTextColor = "#6b726c",
   className = "",
   style,
   onFocus,
@@ -42,16 +51,14 @@ export const Input: React.FC<InputProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // `secureTextEntry` is honoured too, so a password field can never end up in
-  // plain text just because a screen used the React Native prop name.
   const passwordField = isPassword || !!secureTextEntry;
   const isSecure = passwordField && !showPassword;
 
   return (
-    <View className={`w-full mb-4 ${containerClassName}`}>
+    <View className={`w-full mb-3 ${containerClassName}`}>
       {label && (
-        <View className="flex-row items-center mb-1.5 ml-0.5">
-          <Text className="text-xs font-semibold text-text-primary tracking-wide">
+        <View className="flex-row items-center mb-1 ml-0.5">
+          <Text className="text-[15px] font-londrina-light text-text-secondary tracking-wide">
             {label}
           </Text>
           {required && <Text className="text-danger ml-0.5 text-xs">*</Text>}
@@ -59,18 +66,19 @@ export const Input: React.FC<InputProps> = ({
       )}
 
       <View
-        className={`flex-row items-center w-full min-h-[48px] px-3.5 rounded-input bg-surface border transition-colors ${
+        className={`flex-row items-center w-full min-h-[46px] px-3.5 rounded-[18px] border-[1.5px] overflow-hidden transition-colors ${
           error
-            ? "border-danger bg-danger-light/20"
+            ? "border-danger bg-danger-light/30"
             : isFocused
-            ? "border-primary bg-surface"
-            : "border-border bg-surface"
+            ? "border-primary bg-sage-tint"
+            : "border-primary bg-surface"
         }`}
+        style={STITCH_INPUT_SHADOW}
       >
-        {leftIcon && <View className="mr-2.5 text-text-muted">{leftIcon}</View>}
+        {leftIcon && <View className="mr-2.5">{leftIcon}</View>}
 
         <TextInput
-          className={`flex-1 py-3 text-sm text-text-primary font-sans ${className}`}
+          className={`flex-1 min-w-0 py-2.5 text-[16px] text-primary font-londrina ${className}`}
           placeholderTextColor={placeholderTextColor}
           secureTextEntry={isSecure}
           onFocus={(e) => {
@@ -81,8 +89,6 @@ export const Input: React.FC<InputProps> = ({
             setIsFocused(false);
             if (onBlur) onBlur(e);
           }}
-          // On web the browser's own focus ring drew a second, square box inside
-          // the rounded field; the field's border already shows focus.
           style={[Platform.OS === "web" ? WEB_NO_OUTLINE : null, style]}
           accessibilityLabel={accessibilityLabel || label}
           accessibilityHint={accessibilityHint}
@@ -94,31 +100,29 @@ export const Input: React.FC<InputProps> = ({
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="p-1.5 ml-1"
+            className="p-1.5 ml-1 justify-center items-center"
             accessibilityRole="button"
             accessibilityLabel={showPassword ? "Hide password" : "Show password"}
           >
-            {showPassword ? (
-              <EyeOff size={18} color="#525956" />
-            ) : (
-              <Eye size={18} color="#525956" />
-            )}
+            <EyeDuotone size={18} visible={showPassword} strokeColor="#144a32" />
           </TouchableOpacity>
         )}
       </View>
 
       {error ? (
         <View className="flex-row items-center mt-1.5 ml-1">
-          <AlertCircle size={13} color="#b91c1c" />
+          <AlertCircle size={13} color="#ba1a1a" />
           <Text
-            className="text-xs text-danger font-medium ml-1"
+            className="text-xs text-danger font-londrina ml-1"
             accessibilityRole="alert"
           >
             {error}
           </Text>
         </View>
       ) : helperText ? (
-        <Text className="text-xs text-text-muted mt-1 ml-1">{helperText}</Text>
+        <Text className="text-xs text-text-muted font-londrina-light mt-1 ml-1">
+          {helperText}
+        </Text>
       ) : null}
     </View>
   );
